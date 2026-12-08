@@ -1,0 +1,2895 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>个人量化趋势研究工作台 — Paper-Only</title>
+  <script src="https://unpkg.com/lightweight-charts@4.2.1/dist/lightweight-charts.standalone.production.js" defer></script>
+  <style>
+    :root {
+      --bg: #0b0e14;
+      --surface: #121722;
+      --surface-2: #182030;
+      --border: #232d42;
+      --border-soft: rgba(148, 163, 184, 0.12);
+      --text: #f1f5f9;
+      --text-2: #94a3b8;
+      --text-3: #64748b;
+      --accent: #3b82f6;
+      --accent-soft: rgba(59, 130, 246, 0.14);
+      --cyan: #38bdf8;
+      --green: #10b981;
+      --green-soft: rgba(16, 185, 129, 0.14);
+      --red: #ef4444;
+      --red-soft: rgba(239, 68, 68, 0.14);
+      --amber: #f59e0b;
+      --amber-soft: rgba(245, 158, 11, 0.14);
+      --radius: 12px;
+      --radius-sm: 8px;
+      --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      --font-mono: ui-monospace, "SF Mono", "Cascadia Code", Consolas, monospace;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font-sans);
+      font-size: 14px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+
+    .num {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .app {
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 18px 20px 40px;
+    }
+
+    /* Header */
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 16px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .brand-logo {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #2563eb, #0ea5e9);
+      display: grid;
+      place-items: center;
+      font-weight: 700;
+      font-size: 16px;
+      color: #fff;
+      flex-shrink: 0;
+      box-shadow: 0 4px 16px rgba(37, 99, 235, 0.35);
+    }
+
+    .brand-title {
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      margin: 0;
+    }
+
+    .brand-sub {
+      font-size: 12px;
+      color: var(--text-2);
+      margin: 2px 0 0;
+    }
+
+    .header-badges {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text-2);
+      white-space: nowrap;
+    }
+
+    .badge.ok {
+      border-color: rgba(16, 185, 129, 0.35);
+      background: var(--green-soft);
+      color: #34d399;
+    }
+
+    .badge.warn {
+      border-color: rgba(245, 158, 11, 0.35);
+      background: var(--amber-soft);
+      color: #fbbf24;
+    }
+
+    .badge.danger {
+      border-color: rgba(239, 68, 68, 0.35);
+      background: var(--red-soft);
+      color: #f87171;
+    }
+
+    .badge.info {
+      border-color: rgba(59, 130, 246, 0.35);
+      background: var(--accent-soft);
+      color: #60a5fa;
+    }
+
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: currentColor;
+    }
+
+    /* Controls Card */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      min-width: 0;
+    }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 12px;
+      flex-wrap: wrap;
+    }
+
+    .card-title {
+      font-size: 15px;
+      font-weight: 650;
+      margin: 0;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .card-subtitle {
+      font-size: 12px;
+      color: var(--text-2);
+      margin: 0;
+    }
+
+    .controls-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 12px;
+      align-items: end;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      min-width: 0;
+    }
+
+    .field label {
+      font-size: 12px;
+      color: var(--text-2);
+      font-weight: 500;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .field input,
+    .field select {
+      width: 100%;
+      height: 36px;
+      padding: 0 10px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 13px;
+      outline: none;
+      transition: border-color 0.15s ease;
+    }
+
+    .field input:focus,
+    .field select:focus {
+      border-color: var(--accent);
+    }
+
+    .field-check {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      height: 36px;
+      padding: 0 10px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      cursor: pointer;
+      user-select: none;
+      font-size: 13px;
+      color: var(--text);
+    }
+
+    .field-check input {
+      width: 15px;
+      height: 15px;
+      accent-color: var(--accent);
+      margin: 0;
+      cursor: pointer;
+    }
+
+    .btn-primary {
+      height: 36px;
+      padding: 0 16px;
+      border: none;
+      border-radius: var(--radius-sm);
+      background: linear-gradient(135deg, #2563eb, #3b82f6);
+      color: #fff;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: opacity 0.15s ease, transform 0.1s ease;
+      white-space: nowrap;
+    }
+
+    .btn-primary:hover { opacity: 0.92; }
+    .btn-primary:active { transform: translateY(1px); }
+    .btn-primary:disabled { opacity: 0.55; cursor: not-allowed; }
+
+    .btn-tab {
+      padding: 5px 11px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: transparent;
+      color: var(--text-2);
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .btn-tab.active {
+      background: var(--accent-soft);
+      border-color: rgba(59, 130, 246, 0.45);
+      color: #60a5fa;
+    }
+
+    .preset-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 12px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border-soft);
+    }
+
+    .preset-group {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .preset-label {
+      font-size: 12px;
+      color: var(--text-2);
+      font-weight: 500;
+    }
+
+    /* Banner */
+    .alert-banner {
+      margin-top: 12px;
+      padding: 10px 14px;
+      border-radius: var(--radius-sm);
+      font-size: 13px;
+      display: none;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .alert-banner.show { display: flex; }
+    .alert-banner.error {
+      background: var(--red-soft);
+      border: 1px solid rgba(239, 68, 68, 0.35);
+      color: #fca5a5;
+    }
+    .alert-banner.warn {
+      background: var(--amber-soft);
+      border: 1px solid rgba(245, 158, 11, 0.35);
+      color: #fde68a;
+    }
+
+    /* KPI Grid */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: 12px;
+      margin-top: 16px;
+    }
+
+    .kpi-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+      min-width: 0;
+    }
+
+    .kpi-label {
+      font-size: 12px;
+      color: var(--text-2);
+      margin-bottom: 6px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .kpi-value {
+      font-size: 22px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      line-height: 1.2;
+    }
+
+    .kpi-sub {
+      font-size: 12px;
+      color: var(--text-3);
+      margin-top: 4px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .pos { color: var(--green); }
+    .neg { color: var(--red); }
+    .warn-text { color: var(--amber); }
+
+    /* Main Grid */
+    .main-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr);
+      gap: 16px;
+      margin-top: 16px;
+    }
+
+    .bottom-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: 16px;
+      margin-top: 16px;
+    }
+
+    @media (max-width: 1080px) {
+      .main-grid, .bottom-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    /* Charts */
+    .chart-legend {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      flex-wrap: wrap;
+      font-size: 12px;
+      color: var(--text-2);
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .legend-swatch {
+      width: 10px;
+      height: 10px;
+      border-radius: 3px;
+    }
+
+    .chart-box {
+      position: relative;
+      width: 100%;
+      height: 300px;
+      border-radius: var(--radius-sm);
+      background: #0e131d;
+      border: 1px solid var(--border-soft);
+      overflow: hidden;
+    }
+
+    .chart-box.secondary {
+      height: 230px;
+      margin-top: 12px;
+    }
+
+    .chart-canvas-fallback {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    /* Tables */
+    .table-wrap {
+      width: 100%;
+      overflow-x: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+
+    th, td {
+      padding: 8px 10px;
+      text-align: left;
+      border-bottom: 1px solid var(--border-soft);
+      white-space: nowrap;
+    }
+
+    th {
+      color: var(--text-2);
+      font-weight: 600;
+      font-size: 12px;
+      background: rgba(255, 255, 255, 0.02);
+    }
+
+    tr:last-child td { border-bottom: none; }
+
+    /* Plain-language Audit Notes */
+    .notes-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-top: 12px;
+    }
+
+    .note-item {
+      padding: 10px 12px;
+      border-radius: var(--radius-sm);
+      background: var(--surface-2);
+      border-left: 3px solid var(--accent);
+      font-size: 12.5px;
+      color: var(--text);
+    }
+
+    .note-item.ok { border-left-color: var(--green); }
+    .note-item.warn { border-left-color: var(--amber); }
+    .note-item.danger { border-left-color: var(--red); }
+
+    .note-title {
+      font-weight: 600;
+      margin-bottom: 2px;
+      display: block;
+    }
+
+    .note-body {
+      color: var(--text-2);
+      line-height: 1.45;
+    }
+
+    /* Correlation Heatmap */
+    .heatmap-table th, .heatmap-table td {
+      text-align: center;
+      padding: 9px 8px;
+      border: 1px solid var(--bg);
+    }
+
+    .heatmap-cell {
+      font-family: var(--font-mono);
+      font-weight: 600;
+      font-size: 12px;
+      border-radius: 4px;
+    }
+
+    /* Risk Gate Items */
+    .risk-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 10px;
+    }
+
+    .risk-item {
+      padding: 12px;
+      border-radius: var(--radius-sm);
+      background: var(--surface-2);
+      border: 1px solid var(--border-soft);
+    }
+
+    .risk-item-label {
+      font-size: 12px;
+      color: var(--text-2);
+      margin-bottom: 4px;
+    }
+
+    .risk-item-val {
+      font-size: 14px;
+      font-weight: 650;
+    }
+
+    .muted { color: var(--text-2); }
+
+    /* Action Plan Card */
+    .action-plan-card {
+      margin-top: 16px;
+      border-color: rgba(56, 189, 248, 0.35);
+      background: linear-gradient(180deg, rgba(24, 32, 48, 0.96), rgba(18, 23, 34, 0.98));
+    }
+
+    .action-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+      gap: 10px;
+    }
+
+    .action-cell {
+      padding: 12px 14px;
+      border-radius: var(--radius-sm);
+      background: rgba(11, 14, 20, 0.55);
+      border: 1px solid var(--border-soft);
+      min-width: 0;
+    }
+
+    .action-cell-label {
+      font-size: 12px;
+      color: var(--text-2);
+      margin-bottom: 4px;
+    }
+
+    .action-cell-value {
+      font-size: 16px;
+      font-weight: 700;
+      line-height: 1.3;
+      color: var(--text);
+    }
+
+    .action-cell-sub {
+      font-size: 12px;
+      color: var(--text-3);
+      margin-top: 3px;
+    }
+
+    .action-reason {
+      margin-top: 12px;
+      padding: 11px 14px;
+      border-radius: var(--radius-sm);
+      background: var(--surface-2);
+      border-left: 3px solid var(--cyan);
+      font-size: 13px;
+      color: var(--text);
+      line-height: 1.55;
+    }
+
+    .action-disclaimer {
+      margin-top: 10px;
+      padding: 8px 12px;
+      border-radius: var(--radius-sm);
+      background: var(--amber-soft);
+      border: 1px solid rgba(245, 158, 11, 0.28);
+      color: #fde68a;
+      font-size: 12px;
+      line-height: 1.45;
+    }
+
+    /* Beginner Sector Bar & Crowd Sandbox */
+    .sector-hero {
+      border-color: rgba(59, 130, 246, 0.35);
+      background: linear-gradient(180deg, rgba(24, 32, 48, 0.92), rgba(18, 23, 34, 0.98));
+      margin-bottom: 16px;
+    }
+
+    .sector-buttons {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .sector-btn {
+      padding: 12px 14px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      text-align: left;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .sector-btn:hover {
+      border-color: rgba(56, 189, 248, 0.55);
+      background: rgba(56, 189, 248, 0.08);
+    }
+
+    .sector-btn.active {
+      border-color: var(--cyan);
+      background: linear-gradient(135deg, rgba(37, 99, 235, 0.25), rgba(14, 165, 233, 0.18));
+      box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.25);
+    }
+
+    .sector-btn:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    .sector-btn-title {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .sector-btn-sub {
+      font-size: 12px;
+      color: var(--text-2);
+    }
+
+    .simple-inputs {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: end;
+      gap: 12px;
+    }
+
+    .simple-inputs .field {
+      min-width: 150px;
+      flex: 0 1 200px;
+    }
+
+    .crowd-card {
+      margin-top: 16px;
+      border-color: rgba(16, 185, 129, 0.28);
+    }
+
+    .crowd-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 12px;
+    }
+
+    .crowd-item {
+      padding: 12px 14px;
+      border-radius: var(--radius-sm);
+      background: var(--surface-2);
+      border: 1px solid var(--border-soft);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .crowd-item-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .crowd-group {
+      font-size: 13.5px;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .crowd-stance {
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.14);
+      color: #7dd3fc;
+    }
+
+    .crowd-move {
+      font-size: 12.5px;
+      color: var(--text-2);
+      line-height: 1.5;
+    }
+
+    /* Real-Time Quote Strip */
+    .realtime-strip-card {
+      margin-top: 12px;
+      padding: 12px 16px;
+      border-color: rgba(56, 189, 248, 0.25);
+    }
+
+    .realtime-controls {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .realtime-status {
+      font-size: 12px;
+      color: var(--text-2);
+    }
+
+    .realtime-status.error {
+      color: #f87171;
+    }
+
+    .realtime-refresh-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      border-radius: var(--radius-sm);
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      background: rgba(56, 189, 248, 0.12);
+      color: #7dd3fc;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .realtime-refresh-btn:hover:not(:disabled) {
+      background: rgba(56, 189, 248, 0.22);
+      border-color: var(--cyan);
+    }
+
+    .realtime-refresh-btn:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    .realtime-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(205px, 1fr));
+      gap: 10px;
+    }
+
+    .realtime-item {
+      padding: 10px 12px;
+      border-radius: var(--radius-sm);
+      background: var(--surface-2);
+      border: 1px solid var(--border-soft);
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .realtime-item-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .realtime-sym {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .realtime-price-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .realtime-price {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .realtime-chg {
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    .realtime-ts {
+      font-size: 11px;
+      color: var(--text-3);
+    }
+
+    /* Multi-Factor Comprehensive Impact Model Card */
+    .impact-card {
+      margin-top: 16px;
+      border-color: rgba(56, 189, 248, 0.32);
+    }
+
+    .impact-metrics-row {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .impact-metric-cell {
+      padding: 10px 12px;
+      border-radius: var(--radius-sm);
+      background: var(--surface-2);
+      border: 1px solid var(--border-soft);
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .impact-metric-label {
+      font-size: 12px;
+      color: var(--text-2);
+    }
+
+    .impact-metric-val {
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .uncertainty-track {
+      width: 100%;
+      height: 6px;
+      border-radius: 999px;
+      background: rgba(148, 163, 184, 0.16);
+      overflow: hidden;
+      margin-top: 2px;
+    }
+
+    .uncertainty-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: var(--cyan);
+      transition: width 0.25s ease;
+    }
+
+    .impact-factors-list {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 10px;
+      margin-top: 12px;
+    }
+
+    .factor-item {
+      padding: 12px 14px;
+      border-radius: var(--radius-sm);
+      background: var(--surface-2);
+      border: 1px solid var(--border-soft);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .factor-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .factor-title-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .factor-name {
+      font-size: 13.5px;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .factor-nums {
+      font-size: 12px;
+      color: var(--text-2);
+    }
+
+    .factor-bi-bar {
+      position: relative;
+      width: 100%;
+      height: 8px;
+      border-radius: 999px;
+      background: rgba(148, 163, 184, 0.14);
+      overflow: hidden;
+    }
+
+    .factor-bi-zero {
+      position: absolute;
+      left: 50%;
+      top: 0;
+      bottom: 0;
+      width: 1px;
+      background: rgba(241, 245, 249, 0.35);
+      z-index: 2;
+    }
+
+    .factor-bi-fill {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      border-radius: 999px;
+      transition: left 0.25s ease, width 0.25s ease;
+    }
+
+    .factor-bi-fill.pos {
+      background: linear-gradient(90deg, #10b981, #38bdf8);
+    }
+
+    .factor-bi-fill.neg {
+      background: linear-gradient(90deg, #ef4444, #f59e0b);
+    }
+
+    .factor-reason {
+      font-size: 12.5px;
+      color: var(--text-2);
+      line-height: 1.5;
+    }
+
+    .expert-drawer {
+      margin-top: 20px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: rgba(18, 23, 34, 0.65);
+      overflow: hidden;
+    }
+
+    .expert-drawer > summary {
+      padding: 14px 16px;
+      font-size: 14px;
+      font-weight: 650;
+      color: var(--text-2);
+      cursor: pointer;
+      user-select: none;
+      list-style: none;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--surface);
+      border-bottom: 1px solid transparent;
+    }
+
+    .expert-drawer > summary::-webkit-details-marker {
+      display: none;
+    }
+
+    .expert-drawer[open] > summary {
+      color: var(--text);
+      border-bottom-color: var(--border);
+    }
+
+    .expert-drawer-body {
+      padding: 16px;
+    }
+
+    .spinner {
+      width: 14px;
+      height: 14px;
+      border: 2px solid rgba(255, 255, 255, 0.3);
+      border-top-color: #fff;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      display: none;
+    }
+
+    .loading .spinner { display: inline-block; }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-logo">Q</div>
+        <div>
+          <h1 class="brand-title">个人量化趋势研究工作台</h1>
+          <p class="brand-sub">先证伪、再回测、严风控 · 仅限本地研究与模拟盘，严禁连接实盘资金</p>
+        </div>
+      </div>
+      <div class="header-badges">
+        <span id="healthBadge" class="badge info"><span class="dot"></span><span>检测服务中...</span></span>
+        <span id="chartEngineBadge" class="badge">图表引擎: 初始化</span>
+        <span id="dataSourceBadge" class="badge">数据源: --</span>
+      </div>
+    </header>
+
+    <!-- Step 1: Beginner-First Sector Picker -->
+    <section class="card sector-hero" aria-label="第一步：点选板块自动择优与推演">
+      <div class="card-header">
+        <div>
+          <h2 class="card-title">第一步：点选你想看的板块（系统自动跑真数据挑策略 + 推演明天对手盘）</h2>
+          <p class="card-subtitle">不用看懂任何专业术语：点一下板块，系统自动拿 5 年真实行情筛掉不稳定方案，直接给出明日模拟参考</p>
+        </div>
+        <span id="autoStatusBadge" class="badge info">准备就绪</span>
+      </div>
+
+      <div class="sector-buttons" role="group" aria-label="板块一键择优">
+        <button id="sectorBtnUsCore" class="sector-btn active" type="button" data-sector="us_core">
+          <span class="sector-btn-title">美股科技与大盘</span>
+          <span class="sector-btn-sub">纳指 QQQ · 标普 SPY · 黄金 · 美债自动择优</span>
+        </button>
+        <button id="sectorBtnCnEtf" class="sector-btn" type="button" data-sector="cn_etf">
+          <span class="sector-btn-title">国内跨境 1000 元实战池</span>
+          <span class="sector-btn-sub">国内纳指 · 黄金 · 国债 ETF，小资金免五实测</span>
+        </button>
+        <button id="sectorBtnUsSector" class="sector-btn" type="button" data-sector="us_sector">
+          <span class="sector-btn-title">美股半导体与能源板块</span>
+          <span class="sector-btn-sub">半导体 SMH · 能源 XLE · 黄金 · 美债轮动</span>
+        </button>
+      </div>
+
+      <div class="simple-inputs">
+        <div class="field">
+          <label for="simpleCapital">模拟本金（元/美元）</label>
+          <input id="simpleCapital" type="number" min="100" step="100" value="1000" />
+        </div>
+        <div class="field">
+          <label for="simpleMinFee">券商最低佣金</label>
+          <select id="simpleMinFee">
+            <option value="0" selected>0 元（免五 / 低佣）</option>
+            <option value="5">5 元（传统最低5元）</option>
+          </select>
+        </div>
+        <div class="field" style="flex:0 0 auto;">
+          <label>&nbsp;</label>
+          <button id="autoRunBtn" class="btn-primary" type="button">
+            <span class="spinner"></span>
+            <span>重新自动择优</span>
+          </button>
+        </div>
+      </div>
+
+      <div id="errorBanner" class="alert-banner error" role="alert"></div>
+      <div id="feeTrapBanner" class="alert-banner warn" role="status"></div>
+    </section>
+
+    <!-- Real-Time Quote Strip -->
+    <section class="card realtime-strip-card" aria-label="实时行情">
+      <div class="card-header" style="margin-bottom:10px;">
+        <div>
+          <h2 class="card-title">实时行情</h2>
+          <p class="card-subtitle">当前板块标的盘口快照（自动识别实时盘口或缓存/演示行情）</p>
+        </div>
+        <div class="realtime-controls">
+          <span id="realtimeStatusText" class="realtime-status"></span>
+          <button id="refreshRealtimeBtn" class="realtime-refresh-btn" type="button">
+            <span class="spinner"></span>
+            <span>刷新实时行情</span>
+          </button>
+        </div>
+      </div>
+      <div id="realtimeQuoteGrid" class="realtime-grid">
+        <div class="realtime-item"><div class="realtime-ts">等待加载实时行情...</div></div>
+      </div>
+    </section>
+
+    <!-- Beginner Card 1: Auto-Selected Plan & Tomorrow Recommendation -->
+    <section class="card action-plan-card" aria-label="自动择优方案与明日模拟建议">
+      <div class="card-header">
+        <div>
+          <h2 class="card-title">自动择优方案 · 明日模拟建议</h2>
+          <p class="card-subtitle">今日真实数据信号 · 已自动对比 3 套候选方案并结合硬止损与明日情绪收紧仓位</p>
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <span id="chosenStrategyBadge" class="badge ok">胜出方案: 计算中...</span>
+          <span id="actionDateBadge" class="badge info">数据截止: --</span>
+        </div>
+      </div>
+
+      <div class="action-grid">
+        <div class="action-cell">
+          <div class="action-cell-label">当前走势判断</div>
+          <div id="actionTrend" class="action-cell-value">--</div>
+          <div id="actionSourceSub" class="action-cell-sub">等待计算</div>
+        </div>
+        <div class="action-cell">
+          <div class="action-cell-label">明天买什么 / 怎么做</div>
+          <div id="actionDirection" class="action-cell-value">--</div>
+          <div id="actionLatestPrice" class="action-cell-sub num">最新收盘价: --</div>
+        </div>
+        <div class="action-cell">
+          <div class="action-cell-label">模拟参考金额 / 股数</div>
+          <div id="actionAmount" class="action-cell-value num">--</div>
+          <div id="actionShares" class="action-cell-sub num">参考股数: --</div>
+        </div>
+        <div class="action-cell">
+          <div class="action-cell-label">跌到哪里止损（防深套）</div>
+          <div id="actionStopLoss" class="action-cell-value num">--</div>
+          <div id="actionStopSub" class="action-cell-sub">触及即模拟离场，守住本金底线</div>
+        </div>
+      </div>
+
+      <div id="actionWhyStrategy" class="action-reason" style="border-left-color: var(--green);">点击上方板块后，这里会用大白话说明系统为什么挑中这套方案、为什么淘汰另外两套。</div>
+      <div id="actionPlainReason" class="action-reason">点击上方板块后，这里会用大白话说明今天的走势和明天情绪如何微调仓位。</div>
+      <div id="actionDisclaimer" class="action-disclaimer">仅限模拟研究参考：仅基于历史真实数据与模拟盘研究参考，不构成任何投资建议；真实资金请务必在看懂规则并充分模拟验证后自行决策。</div>
+    </section>
+
+    <!-- Beginner Card 2: Tomorrow Market Crowd / Opponent Simulation -->
+    <section class="card crowd-card" aria-label="明日市场各方心理沙盘推演">
+      <div class="card-header">
+        <div>
+          <h2 class="card-title">明日市场各方心理沙盘推演</h2>
+          <p class="card-subtitle">根据最近 20~60 个交易日真实涨跌、成交量与偏离度，推演明天三路资金可能的动作</p>
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <span id="crowdHeatBadge" class="badge info">情绪温度: --</span>
+          <span id="crowdMultBadge" class="badge">仓位安全系数: --</span>
+        </div>
+      </div>
+
+      <div id="crowdGrid" class="crowd-grid">
+        <div class="crowd-item"><div class="crowd-move">等待推演明日市场情绪...</div></div>
+      </div>
+
+      <div id="crowdTacticalNote" class="action-reason" style="border-left-color: var(--amber); margin-top: 12px;">
+        系统会根据明天情绪温度自动收紧仓位（只收紧、不放大），避免在过热或恐慌时冲动下单。
+      </div>
+    </section>
+
+    <!-- Beginner Card 2.5: Multi-Factor Comprehensive Impact Model -->
+    <section class="card impact-card" aria-label="多因子综合影响模型">
+      <div class="card-header">
+        <div>
+          <h2 class="card-title">多因子综合影响模型（6因子市场研判）</h2>
+          <p class="card-subtitle">综合趋势动量、波动率、量价配合、均值拥挤、跨资产强弱与盘中实时脉冲，不确定性越高越收紧仓位</p>
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <span id="impactRegimeBadge" class="badge info">综合结论: --</span>
+          <span id="impactMultBadge" class="badge">综合仓位系数: --</span>
+        </div>
+      </div>
+
+      <div class="impact-metrics-row">
+        <div class="impact-metric-cell">
+          <div class="impact-metric-label">综合得分</div>
+          <div id="impactCompositeScore" class="impact-metric-val num">--</div>
+        </div>
+        <div class="impact-metric-cell">
+          <div class="impact-metric-label">模型置信度</div>
+          <div id="impactConfidence" class="impact-metric-val num">--</div>
+        </div>
+        <div class="impact-metric-cell">
+          <div class="impact-metric-label">综合仓位系数</div>
+          <div id="impactPosMult" class="impact-metric-val num">--</div>
+        </div>
+        <div class="impact-metric-cell">
+          <div class="impact-metric-label">市场不可预测度</div>
+          <div id="impactUncertaintyPct" class="impact-metric-val num">--</div>
+          <div class="uncertainty-track" aria-hidden="true">
+            <div id="impactUncertaintyBar" class="uncertainty-fill" style="width:0%;"></div>
+          </div>
+        </div>
+      </div>
+
+      <div id="impactSummaryPlain" class="action-reason" style="border-left-color: var(--cyan);">
+        等待加载多因子综合研判结论...
+      </div>
+
+      <div id="impactFactorsList" class="impact-factors-list">
+        <div class="factor-item"><div class="factor-reason">等待拆解 6 因子信号...</div></div>
+      </div>
+    </section>
+
+    <!-- Beginner Card 3: Clean Comparison Chart -->
+    <section class="card" style="margin-top:16px;" aria-label="优选方案走势对比图">
+      <div class="card-header">
+        <div>
+          <h2 class="card-title">历史模拟走势对比图（优选方案 vs 一直拿着不动）</h2>
+          <p class="card-subtitle" id="chartSubtitle">蓝线为系统优选方案净值，灰虚线为一直拿着不动；下方附标的 K 线与买卖点</p>
+        </div>
+        <div class="chart-legend">
+          <span class="legend-item"><span class="legend-swatch" style="background:#38bdf8;"></span>优选方案净值</span>
+          <span class="legend-item"><span class="legend-swatch" style="background:#94a3b8;"></span>一直拿着不动</span>
+          <span class="legend-item"><span class="legend-swatch" style="background:#10b981;"></span>买入点</span>
+          <span class="legend-item"><span class="legend-swatch" style="background:#ef4444;"></span>卖出点</span>
+        </div>
+      </div>
+
+      <div id="equityChartBox" class="chart-box" aria-label="策略净值与基准对比图"></div>
+      <div id="klineChartBox" class="chart-box secondary" aria-label="标的K线与买卖点图"></div>
+    </section>
+
+    <!-- Collapsible Expert Drawer (All Advanced Quant Tooling Preserved) -->
+    <details id="expertDrawer" class="expert-drawer">
+      <summary>
+        <span>🔬 展开专业量化体检细节与手动调参（内部工具视图）</span>
+        <span class="muted" style="font-size:12px;">含手动参数、夏普/Alpha/凯利、3方案样本外对比、相关性热力图与硬风控明细</span>
+      </summary>
+      <div class="expert-drawer-body">
+        <!-- Controls Bar -->
+        <section class="card" aria-label="策略参数控制栏">
+          <div class="preset-bar">
+            <div class="preset-group" role="group" aria-label="标的池一键预设">
+              <span class="preset-label">一键切换标的池：</span>
+              <button id="presetUS" class="btn-tab active" type="button" title="QQQ,SPY,GLD,TLT">美股ETF池</button>
+              <button id="presetCN" class="btn-tab" type="button" title="513100.SS,518880.SS,511010.SS">国内跨境ETF池</button>
+              <button id="presetSector" class="btn-tab" type="button" title="SMH,XLE,GLD,TLT (半导体/能源/黄金/美债)">美股板块池</button>
+            </div>
+            <span class="card-subtitle">支持美股 ETF 与 1000 元级国内跨境 ETF 5年真实行情手动回测</span>
+          </div>
+
+          <div class="controls-grid">
+            <div class="field">
+              <label for="strategy">策略模式</label>
+              <select id="strategy">
+                <option value="trend_ma">单标的趋势均线 (trend_ma)</option>
+                <option value="dual_momentum">多ETF双动量轮动 (dual_momentum)</option>
+              </select>
+            </div>
+
+            <div class="field" id="symbolField">
+              <label for="symbol">主标的 (趋势策略)</label>
+              <select id="symbol">
+                <optgroup label="美股 ETF">
+                  <option value="QQQ">QQQ (纳斯达克100)</option>
+                  <option value="SPY">SPY (标普500)</option>
+                  <option value="GLD">GLD (黄金ETF)</option>
+                  <option value="TLT">TLT (20年美债)</option>
+                </optgroup>
+                <optgroup label="美股板块 ETF">
+                  <option value="SMH">SMH (半导体ETF)</option>
+                  <option value="XLE">XLE (能源ETF)</option>
+                </optgroup>
+                <optgroup label="国内跨境 ETF">
+                  <option value="513100.SS">513100.SS (国内纳指ETF)</option>
+                  <option value="518880.SS">518880.SS (国内黄金ETF)</option>
+                  <option value="511010.SS">511010.SS (国内国债ETF)</option>
+                </optgroup>
+              </select>
+            </div>
+
+            <div class="field">
+              <label for="symbols">ETF 标的池 (逗号分隔)</label>
+              <input id="symbols" type="text" value="QQQ,SPY,GLD,TLT" placeholder="QQQ,SPY,GLD,TLT 或 513100.SS,518880.SS,511010.SS" />
+            </div>
+
+            <div class="field">
+              <label for="source">数据来源</label>
+              <select id="source">
+                <option value="auto" selected>真实行情 (Yahoo 5年真数据 / 本地缓存)</option>
+                <option value="demo">离线演示数据 (仅测试用)</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label for="capital">初始本金 (元/美元)</label>
+              <input id="capital" type="number" min="100" step="100" value="1000" />
+            </div>
+
+            <div class="field">
+              <label for="minFee">单笔最低手续费 (对比5元陷阱)</label>
+              <select id="minFee">
+                <option value="0">0 元 (免五 / 低佣ETF)</option>
+                <option value="5">5 元 (传统券商最低5元陷阱)</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label for="stopLoss">单笔硬止损线</label>
+              <select id="stopLoss">
+                <option value="0">不设止损 0%</option>
+                <option value="0.05">跌 5% 强平</option>
+                <option value="0.06" selected>跌 6% 强平 (默认)</option>
+                <option value="0.08">跌 8% 强平</option>
+                <option value="0.10">跌 10% 强平</option>
+              </select>
+            </div>
+
+            <div class="field" id="fastField">
+              <label for="fast">快均线 (日)</label>
+              <input id="fast" type="number" min="2" max="120" value="20" />
+            </div>
+
+            <div class="field" id="slowField">
+              <label for="slow">慢均线 (日)</label>
+              <input id="slow" type="number" min="5" max="250" value="60" />
+            </div>
+
+            <div class="field" id="inverseField">
+              <label>反向ETF做空</label>
+              <label class="field-check" for="inverse">
+                <input id="inverse" type="checkbox" />
+                <span>允许空头/反向</span>
+              </label>
+            </div>
+
+            <div class="field">
+              <label>&nbsp;</label>
+              <button id="runBtn" class="btn-primary" type="button">
+                <span class="spinner"></span>
+                <span>运行手动体检与回测</span>
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- KPI Summary Strip -->
+        <section class="kpi-grid" aria-label="核心绩效指标">
+          <div class="kpi-card">
+            <div class="kpi-label"><span>策略总收益</span><span id="kpiStrategyTag" class="muted">--</span></div>
+            <div id="kpiTotalReturn" class="kpi-value num">--</div>
+            <div id="kpiBenchCompare" class="kpi-sub">买入持有基准: --</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label"><span>最大回撤</span><span class="muted">风险底线</span></div>
+            <div id="kpiMaxDD" class="kpi-value num">--</div>
+            <div id="kpiBenchDD" class="kpi-sub">基准最大回撤: --</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label"><span>夏普比率 (Sharpe)</span><span class="muted">风险收益比</span></div>
+            <div id="kpiSharpe" class="kpi-value num">--</div>
+            <div id="kpiCagr" class="kpi-sub">年化收益: --</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label"><span>真 Alpha / 大盘 Beta</span><span class="muted">收益拆解</span></div>
+            <div id="kpiAlphaBeta" class="kpi-value num">--</div>
+            <div id="kpiAlphaDesc" class="kpi-sub">判断是真能力还是靠大盘</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label"><span>1/4 凯利建议仓位</span><span class="muted">防爆仓上限</span></div>
+            <div id="kpiKelly" class="kpi-value num">--</div>
+            <div id="kpiWinRate" class="kpi-sub">胜率 / 交易次数: --</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label"><span>手续费总磨损</span><span class="muted">摩擦成本</span></div>
+            <div id="kpiFees" class="kpi-value num">--</div>
+            <div id="kpiFeePct" class="kpi-sub">占初始本金比例: --</div>
+          </div>
+        </section>
+
+        <!-- 3-Candidate Auto-Selection Comparison Table -->
+        <section class="card" style="margin-top:16px;" aria-label="3套候选策略样本外比武明细">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">3 套候选策略样本外比武明细（严格按样本外稳定性排序）</h2>
+              <p class="card-subtitle">只看样本外（后 30% 未见行情）夏普、回撤与过拟合预警，拒绝历史拟合虚高</p>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>排名</th>
+                  <th>候选方案</th>
+                  <th>样本外综合分</th>
+                  <th>样本外收益</th>
+                  <th>样本外夏普</th>
+                  <th>样本外最大回撤</th>
+                  <th>过拟合预警</th>
+                </tr>
+              </thead>
+              <tbody id="candidatesTableBody">
+                <tr><td colspan="7" class="muted">点击顶部板块按钮后自动展示 3 套方案对比...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- Strategy Audit Card -->
+        <section class="card" style="margin-top:16px;">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">策略体检卡（训练集 vs 样本外）</h2>
+              <p class="card-subtitle">训练集(前70%) vs 样本外测试集(后30%) 严格防过拟合</p>
+            </div>
+            <span id="overfitBadge" class="badge">等待体检</span>
+          </div>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>体检维度</th>
+                  <th>训练集 (历史拟合)</th>
+                  <th>样本外 (真实考场)</th>
+                </tr>
+              </thead>
+              <tbody id="auditTableBody">
+                <tr><td colspan="3" class="muted">等待加载体检数据...</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div id="auditNotes" class="notes-list"></div>
+        </section>
+
+        <!-- Bottom Row: Correlation Matrix + Risk Gate & Paper Ledger -->
+        <section class="bottom-grid">
+          <!-- Correlation Matrix -->
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">相关性矩阵热力图（「拆穿伪分散」）</h2>
+                <p class="card-subtitle">日收益率相关性：越接近 +1.0 越同涨同跌，越接近 0 或负数越具分散价值</p>
+              </div>
+              <span id="corrWarnBadge" class="badge">--</span>
+            </div>
+
+            <div class="table-wrap" id="corrContainer">
+              <p class="muted">加载中...</p>
+            </div>
+
+            <div id="corrWarnings" class="notes-list"></div>
+          </div>
+
+          <!-- Hard Risk Gate + Paper Status -->
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">硬风控门禁 &amp; 模拟盘状态</h2>
+                <p class="card-subtitle">代码级硬约束：KILL 熔断文件、最大回撤红线、连亏冷静期</p>
+              </div>
+              <span id="riskVerdictBadge" class="badge">检查中</span>
+            </div>
+
+            <div class="risk-grid" id="riskGrid">
+              <div class="risk-item">
+                <div class="risk-item-label">KILL 熔断开关</div>
+                <div class="risk-item-val" id="riskKill">--</div>
+              </div>
+              <div class="risk-item">
+                <div class="risk-item-label">当前回撤 / 红线</div>
+                <div class="risk-item-val num" id="riskDrawdown">--</div>
+              </div>
+              <div class="risk-item">
+                <div class="risk-item-label">连亏计数 / 冷静期</div>
+                <div class="risk-item-val num" id="riskLosses">--</div>
+              </div>
+              <div class="risk-item">
+                <div class="risk-item-label">模拟盘总权益</div>
+                <div class="risk-item-val num" id="paperEquity">--</div>
+              </div>
+            </div>
+
+            <div id="riskReasons" class="notes-list"></div>
+          </div>
+        </section>
+
+        <!-- Trades & Paper Orders Table -->
+        <section class="card" style="margin-top:16px;">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">交易明细记录</h2>
+              <p class="card-subtitle">每笔买卖价格、手续费与净盈亏一目了然</p>
+            </div>
+            <div style="display:flex; gap:8px;">
+              <button id="tabBacktestTrades" class="btn-tab active" type="button">本次回测明细</button>
+              <button id="tabPaperOrders" class="btn-tab" type="button">模拟盘历史订单</button>
+            </div>
+          </div>
+
+          <div class="table-wrap">
+            <table>
+              <thead id="tradesHead"></thead>
+              <tbody id="tradesBody">
+                <tr><td colspan="7" class="muted">暂无交易记录</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+    </details>
+  </div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      // Strict HTML escaping helper
+      function esc(value) {
+        if (value === null || value === undefined) return "";
+        return String(value)
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;")
+          .replace(/'/g, "&#39;");
+      }
+
+      function fmtPct(v, digits) {
+        if (v === null || v === undefined || Number.isNaN(Number(v))) return "--";
+        const d = digits === undefined ? 2 : digits;
+        const n = Number(v) * 100;
+        const sign = n > 0 ? "+" : "";
+        return sign + n.toFixed(d) + "%";
+      }
+
+      function fmtNum(v, digits) {
+        if (v === null || v === undefined || Number.isNaN(Number(v))) return "--";
+        const d = digits === undefined ? 2 : digits;
+        return Number(v).toFixed(d);
+      }
+
+      function fmtMoney(v) {
+        if (v === null || v === undefined || Number.isNaN(Number(v))) return "--";
+        return Number(v).toFixed(2);
+      }
+
+      const state = {
+        activeSector: "us_core",
+        backtestData: null,
+        paperData: null,
+        riskData: null,
+        activeTradeTab: "backtest",
+        lwEquityChart: null,
+        lwKlineChart: null,
+      };
+
+      const $ = (id) => document.getElementById(id);
+
+      function updateStrategyControls() {
+        const isTrend = $("strategy").value === "trend_ma";
+        $("symbolField").style.opacity = isTrend ? "1" : "0.45";
+        $("fastField").style.display = isTrend ? "flex" : "none";
+        $("slowField").style.display = isTrend ? "flex" : "none";
+        $("inverseField").style.display = isTrend ? "flex" : "none";
+      }
+
+      function showError(msg) {
+        const el = $("errorBanner");
+        if (!msg) {
+          el.classList.remove("show");
+          el.textContent = "";
+          return;
+        }
+        el.textContent = "运行出错：" + msg;
+        el.classList.add("show");
+      }
+
+      function setLoading(isLoading) {
+        const btn = $("runBtn");
+        if (btn) {
+          btn.disabled = isLoading;
+          btn.classList.toggle("loading", isLoading);
+        }
+        const autoBtn = $("autoRunBtn");
+        if (autoBtn) {
+          autoBtn.disabled = isLoading;
+          autoBtn.classList.toggle("loading", isLoading);
+        }
+        document.querySelectorAll(".sector-btn").forEach((b) => {
+          b.disabled = isLoading;
+        });
+        const stBadge = $("autoStatusBadge");
+        if (stBadge) {
+          stBadge.textContent = isLoading ? "正在自动测算3套方案..." : "已完成自动择优";
+          stBadge.className = "badge " + (isLoading ? "warn" : "ok");
+        }
+      }
+
+      // ---- Canvas Fallback Chart Engine (works 100% offline) ----
+      function drawFallbackEquityChart(container, equityCurve, trades) {
+        container.innerHTML = "";
+        const canvas = document.createElement("canvas");
+        canvas.className = "chart-canvas-fallback";
+        container.appendChild(canvas);
+
+        const rect = container.getBoundingClientRect();
+        const dpr = window.devicePixelRatio || 1;
+        const w = Math.max(320, Math.floor(rect.width));
+        const h = Math.max(220, Math.floor(rect.height));
+        canvas.width = w * dpr;
+        canvas.height = h * dpr;
+        const ctx = canvas.getContext("2d");
+        ctx.scale(dpr, dpr);
+
+        ctx.fillStyle = "#0e131d";
+        ctx.fillRect(0, 0, w, h);
+
+        if (!equityCurve || equityCurve.length < 2) {
+          ctx.fillStyle = "#94a3b8";
+          ctx.font = "13px sans-serif";
+          ctx.fillText("暂无足够净值数据可绘制", 20, h / 2);
+          return;
+        }
+
+        const pad = { top: 22, right: 64, bottom: 28, left: 16 };
+        const plotW = w - pad.left - pad.right;
+        const plotH = h - pad.top - pad.bottom;
+
+        const eqVals = equityCurve.map((p) => Number(p.equity));
+        const bmVals = equityCurve.map((p) => Number(p.benchmark != null ? p.benchmark : p.equity));
+        let minV = Math.min(...eqVals, ...bmVals);
+        let maxV = Math.max(...eqVals, ...bmVals);
+        if (maxV === minV) { maxV += 1; minV -= 1; }
+        const margin = (maxV - minV) * 0.08;
+        minV -= margin;
+        maxV += margin;
+
+        const xAt = (i) => pad.left + (i / (equityCurve.length - 1)) * plotW;
+        const yAt = (v) => pad.top + (1 - (v - minV) / (maxV - minV)) * plotH;
+
+        // Gridlines & right Y-axis labels
+        ctx.strokeStyle = "rgba(148,163,184,0.12)";
+        ctx.fillStyle = "#64748b";
+        ctx.font = "11px monospace";
+        ctx.lineWidth = 1;
+        for (let g = 0; g <= 4; g++) {
+          const v = minV + ((maxV - minV) * g) / 4;
+          const y = yAt(v);
+          ctx.beginPath();
+          ctx.moveTo(pad.left, y);
+          ctx.lineTo(w - pad.right, y);
+          ctx.stroke();
+          ctx.fillText(v.toFixed(0), w - pad.right + 6, y + 4);
+        }
+
+        // X-axis date ticks
+        const tickCount = Math.min(5, equityCurve.length);
+        for (let t = 0; t < tickCount; t++) {
+          const idx = Math.floor((t * (equityCurve.length - 1)) / Math.max(1, tickCount - 1));
+          const x = xAt(idx);
+          const label = String(equityCurve[idx].date || "").slice(0, 10);
+          ctx.fillText(label, Math.max(pad.left, Math.min(x - 28, w - pad.right - 60)), h - 8);
+        }
+
+        // Benchmark line
+        ctx.strokeStyle = "#94a3b8";
+        ctx.lineWidth = 1.5;
+        ctx.setLineDash([4, 3]);
+        ctx.beginPath();
+        bmVals.forEach((v, i) => {
+          const x = xAt(i), y = yAt(v);
+          if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        });
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Strategy equity line
+        ctx.strokeStyle = "#38bdf8";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        eqVals.forEach((v, i) => {
+          const x = xAt(i), y = yAt(v);
+          if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        });
+        ctx.stroke();
+
+        // Buy/Sell markers
+        const dateToIdx = new Map();
+        equityCurve.forEach((p, i) => dateToIdx.set(String(p.date).slice(0, 10), i));
+        (trades || []).forEach((tr) => {
+          const d = String(tr.date || tr.entry_date || "").slice(0, 10);
+          const idx = dateToIdx.get(d);
+          if (idx === undefined) return;
+          const side = String(tr.side || tr.action || "").toUpperCase();
+          const isBuy = side.includes("BUY") || side.includes("LONG");
+          const x = xAt(idx);
+          const y = yAt(eqVals[idx]);
+          ctx.fillStyle = isBuy ? "#10b981" : "#ef4444";
+          ctx.beginPath();
+          if (isBuy) {
+            ctx.moveTo(x, y - 7);
+            ctx.lineTo(x - 5, y + 3);
+            ctx.lineTo(x + 5, y + 3);
+          } else {
+            ctx.moveTo(x, y + 7);
+            ctx.lineTo(x - 5, y - 3);
+            ctx.lineTo(x + 5, y - 3);
+          }
+          ctx.closePath();
+          ctx.fill();
+        });
+      }
+
+      function drawFallbackKlineChart(container, bars, trades) {
+        container.innerHTML = "";
+        const canvas = document.createElement("canvas");
+        canvas.className = "chart-canvas-fallback";
+        container.appendChild(canvas);
+
+        const rect = container.getBoundingClientRect();
+        const dpr = window.devicePixelRatio || 1;
+        const w = Math.max(320, Math.floor(rect.width));
+        const h = Math.max(180, Math.floor(rect.height));
+        canvas.width = w * dpr;
+        canvas.height = h * dpr;
+        const ctx = canvas.getContext("2d");
+        ctx.scale(dpr, dpr);
+
+        ctx.fillStyle = "#0e131d";
+        ctx.fillRect(0, 0, w, h);
+
+        if (!bars || bars.length < 2) {
+          ctx.fillStyle = "#94a3b8";
+          ctx.font = "13px sans-serif";
+          ctx.fillText("暂无 K 线数据", 20, h / 2);
+          return;
+        }
+
+        // Show up to last 180 bars for readability on canvas
+        const view = bars.length > 180 ? bars.slice(-180) : bars;
+        const pad = { top: 18, right: 64, bottom: 26, left: 16 };
+        const plotW = w - pad.left - pad.right;
+        const plotH = h - pad.top - pad.bottom;
+
+        let minP = Infinity, maxP = -Infinity;
+        view.forEach((b) => {
+          if (b.low < minP) minP = b.low;
+          if (b.high > maxP) maxP = b.high;
+        });
+        if (maxP === minP) { maxP += 1; minP -= 1; }
+        const margin = (maxP - minP) * 0.08;
+        minP -= margin;
+        maxP += margin;
+
+        const step = plotW / view.length;
+        const bodyW = Math.max(2, Math.min(8, step * 0.65));
+        const yAt = (v) => pad.top + (1 - (v - minP) / (maxP - minP)) * plotH;
+
+        ctx.strokeStyle = "rgba(148,163,184,0.12)";
+        ctx.fillStyle = "#64748b";
+        ctx.font = "11px monospace";
+        for (let g = 0; g <= 3; g++) {
+          const v = minP + ((maxP - minP) * g) / 3;
+          const y = yAt(v);
+          ctx.beginPath();
+          ctx.moveTo(pad.left, y);
+          ctx.lineTo(w - pad.right, y);
+          ctx.stroke();
+          ctx.fillText(v.toFixed(1), w - pad.right + 6, y + 4);
+        }
+
+        const dateToX = new Map();
+        view.forEach((b, i) => {
+          const cx = pad.left + i * step + step / 2;
+          dateToX.set(String(b.date).slice(0, 10), { x: cx, high: b.high, low: b.low });
+          const up = b.close >= b.open;
+          const color = up ? "#10b981" : "#ef4444";
+          ctx.strokeStyle = color;
+          ctx.fillStyle = color;
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(cx, yAt(b.high));
+          ctx.lineTo(cx, yAt(b.low));
+          ctx.stroke();
+
+          const yOpen = yAt(b.open);
+          const yClose = yAt(b.close);
+          const top = Math.min(yOpen, yClose);
+          const bh = Math.max(1.5, Math.abs(yClose - yOpen));
+          ctx.fillRect(cx - bodyW / 2, top, bodyW, bh);
+        });
+
+        // Date labels
+        [0, Math.floor(view.length / 2), view.length - 1].forEach((idx) => {
+          const cx = pad.left + idx * step + step / 2;
+          ctx.fillStyle = "#64748b";
+          ctx.fillText(String(view[idx].date).slice(0, 10), Math.max(pad.left, Math.min(cx - 28, w - pad.right - 60)), h - 7);
+        });
+
+        // Trade markers
+        (trades || []).forEach((tr) => {
+          const d = String(tr.date || tr.entry_date || "").slice(0, 10);
+          const pos = dateToX.get(d);
+          if (!pos) return;
+          const side = String(tr.side || tr.action || "").toUpperCase();
+          const isBuy = side.includes("BUY") || side.includes("LONG");
+          ctx.fillStyle = isBuy ? "#10b981" : "#ef4444";
+          const y = isBuy ? yAt(pos.low) + 9 : yAt(pos.high) - 9;
+          ctx.beginPath();
+          ctx.arc(pos.x, y, 3.5, 0, Math.PI * 2);
+          ctx.fill();
+        });
+      }
+
+      // ---- TradingView Lightweight Charts Renderer (with automatic fallback) ----
+      function renderCharts(bars, equityCurve, trades) {
+        const eqBox = $("equityChartBox");
+        const klBox = $("klineChartBox");
+
+        if (state.lwEquityChart) {
+          try { state.lwEquityChart.remove(); } catch (_) {}
+          state.lwEquityChart = null;
+        }
+        if (state.lwKlineChart) {
+          try { state.lwKlineChart.remove(); } catch (_) {}
+          state.lwKlineChart = null;
+        }
+
+        const hasLW = typeof window.LightweightCharts !== "undefined" && typeof window.LightweightCharts.createChart === "function";
+        const badge = $("chartEngineBadge");
+
+        if (!hasLW) {
+          badge.textContent = "图表引擎: Canvas 离线模式";
+          badge.className = "badge info";
+          drawFallbackEquityChart(eqBox, equityCurve, trades);
+          drawFallbackKlineChart(klBox, bars, trades);
+          return;
+        }
+
+        badge.textContent = "图表引擎: Lightweight Charts";
+        badge.className = "badge ok";
+        eqBox.innerHTML = "";
+        klBox.innerHTML = "";
+
+        const commonOpts = {
+          layout: {
+            background: { color: "#0e131d" },
+            textColor: "#94a3b8",
+            fontSize: 11,
+          },
+          grid: {
+            vertLines: { color: "rgba(148, 163, 184, 0.08)" },
+            horzLines: { color: "rgba(148, 163, 184, 0.08)" },
+          },
+          rightPriceScale: { borderColor: "rgba(148, 163, 184, 0.16)" },
+          timeScale: { borderColor: "rgba(148, 163, 184, 0.16)" },
+          crosshair: { mode: 1 },
+        };
+
+        // 1. Equity Curve Chart
+        const eqChart = window.LightweightCharts.createChart(eqBox, {
+          ...commonOpts,
+          width: eqBox.clientWidth || 720,
+          height: eqBox.clientHeight || 300,
+        });
+        state.lwEquityChart = eqChart;
+
+        const stratSeries = eqChart.addAreaSeries({
+          lineColor: "#38bdf8",
+          topColor: "rgba(56, 189, 248, 0.28)",
+          bottomColor: "rgba(56, 189, 248, 0.0)",
+          lineWidth: 2,
+          title: "策略净值",
+        });
+
+        const benchSeries = eqChart.addLineSeries({
+          color: "#94a3b8",
+          lineWidth: 1.5,
+          lineStyle: 2,
+          title: "买入持有基准",
+        });
+
+        const dedupByDate = (arr, mapper) => {
+          const m = new Map();
+          (arr || []).forEach((item) => {
+            const t = String(item.date || "").slice(0, 10);
+            if (t) m.set(t, mapper(item, t));
+          });
+          return Array.from(m.values()).sort((a, b) => (a.time < b.time ? -1 : 1));
+        };
+
+        const eqPoints = dedupByDate(equityCurve, (p, t) => ({ time: t, value: Number(p.equity) }));
+        const bmPoints = dedupByDate(equityCurve, (p, t) => ({
+          time: t,
+          value: Number(p.benchmark != null ? p.benchmark : p.equity),
+        }));
+
+        if (eqPoints.length) stratSeries.setData(eqPoints);
+        if (bmPoints.length) benchSeries.setData(bmPoints);
+
+        const markers = [];
+        (trades || []).forEach((tr) => {
+          const t = String(tr.date || tr.entry_date || "").slice(0, 10);
+          if (!t) return;
+          const side = String(tr.side || tr.action || "").toUpperCase();
+          const isBuy = side.includes("BUY") || side.includes("LONG");
+          markers.push({
+            time: t,
+            position: isBuy ? "belowBar" : "aboveBar",
+            color: isBuy ? "#10b981" : "#ef4444",
+            shape: isBuy ? "arrowUp" : "arrowDown",
+            text: isBuy ? "买" : "卖",
+          });
+        });
+        markers.sort((a, b) => (a.time < b.time ? -1 : 1));
+        if (markers.length && typeof stratSeries.setMarkers === "function") {
+          stratSeries.setMarkers(markers);
+        }
+        eqChart.timeScale().fitContent();
+
+        // 2. Candlestick Chart
+        const klChart = window.LightweightCharts.createChart(klBox, {
+          ...commonOpts,
+          width: klBox.clientWidth || 720,
+          height: klBox.clientHeight || 230,
+        });
+        state.lwKlineChart = klChart;
+
+        const candleSeries = klChart.addCandlestickSeries({
+          upColor: "#10b981",
+          downColor: "#ef4444",
+          borderVisible: false,
+          wickUpColor: "#10b981",
+          wickDownColor: "#ef4444",
+        });
+
+        const candleData = dedupByDate(bars, (b, t) => ({
+          time: t,
+          open: Number(b.open),
+          high: Number(b.high),
+          low: Number(b.low),
+          close: Number(b.close),
+        }));
+        if (candleData.length) candleSeries.setData(candleData);
+        if (markers.length && typeof candleSeries.setMarkers === "function") {
+          candleSeries.setMarkers(markers);
+        }
+        klChart.timeScale().fitContent();
+      }
+
+      // ---- Render Today's Action Plan Card ----
+      function renderActionPlan(plan, data) {
+        const p = plan || {};
+        const asOf = p.as_of_date || "--";
+        $("actionDateBadge").textContent = "数据截止: " + asOf;
+
+        const trendEl = $("actionTrend");
+        const trendText = p.trend_label || "--";
+        trendEl.textContent = trendText;
+        trendEl.className = "action-cell-value " + (trendText.includes("上升") ? "pos" : trendText.includes("反向") ? "neg" : "warn-text");
+
+        const srcText = data && data.source ? data.source : "--";
+        $("actionSourceSub").textContent = "行情来源: " + srcText;
+
+        const dirEl = $("actionDirection");
+        const actLabel = p.action_label || "--";
+        const tgtSym = p.target_symbol || "CASH";
+        dirEl.textContent = actLabel + " · " + tgtSym;
+        dirEl.className = "action-cell-value " + (actLabel.includes("做多") ? "pos" : actLabel.includes("做空") ? "neg" : "warn-text");
+
+        const lp = Number(p.latest_price || 0);
+        $("actionLatestPrice").textContent = "最新收盘价: " + (lp > 0 ? fmtNum(lp, lp < 10 ? 4 : 2) : "--");
+
+        const amt = Number(p.suggested_amount || 0);
+        const sh = Number(p.suggested_shares || 0);
+        $("actionAmount").textContent = amt > 0 ? fmtMoney(amt) : "0.00 (空仓)";
+        $("actionShares").textContent = sh > 0 ? ("约 " + fmtNum(sh, 2) + " 份/股 (已按本金与风控上限核算)") : "当前建议空仓观望，不占用资金";
+
+        const slEl = $("actionStopLoss");
+        const slSub = $("actionStopSub");
+        if (p.stop_loss_price !== null && p.stop_loss_price !== undefined) {
+          const slVal = Number(p.stop_loss_price);
+          slEl.textContent = fmtNum(slVal, slVal < 10 ? 4 : 2);
+          slEl.className = "action-cell-value num neg";
+          const pctLabel = data && data.params && data.params.stop_loss ? (Number(data.params.stop_loss) * 100).toFixed(0) + "%" : "";
+          slSub.textContent = "按单笔硬止损" + (pctLabel ? " -" + pctLabel : "") + "测算，触及即强平";
+        } else {
+          slEl.textContent = "无需设置";
+          slEl.className = "action-cell-value num muted";
+          slSub.textContent = "未启用止损或当前非持多仓状态";
+        }
+
+        $("actionPlainReason").textContent = p.crowd_adjustment_note
+          ? ("信号与情绪微调：" + (p.signal_reason || "") + " " + p.crowd_adjustment_note)
+          : ("触发原因：" + (p.plain_reason || "暂无说明"));
+        $("actionDisclaimer").textContent =
+          "仅限模拟研究参考：" +
+          (p.disclaimer || "仅基于历史真实数据与模拟盘研究参考，不构成任何投资建议；真实资金请务必在看懂规则并充分模拟验证后自行决策。");
+
+        const stratBadge = $("chosenStrategyBadge");
+        if (stratBadge) {
+          if (p.chosen_strategy_name) {
+            stratBadge.textContent = "胜出方案: " + p.chosen_strategy_name;
+            stratBadge.className = "badge ok";
+          } else {
+            stratBadge.textContent = "手动模式: " + (data && data.strategy === "dual_momentum" ? "多标的强弱轮动" : "趋势均线");
+            stratBadge.className = "badge info";
+          }
+        }
+
+        const whyEl = $("actionWhyStrategy");
+        if (whyEl) {
+          if (p.why_this_strategy) {
+            whyEl.textContent = "为什么挑中这套方案：" + p.why_this_strategy;
+            whyEl.style.display = "block";
+          } else {
+            whyEl.style.display = "none";
+          }
+        }
+      }
+
+      // ---- Render Tomorrow Crowd / Opponent Simulation ----
+      function renderCrowdSimulation(crowd) {
+        const c = crowd || {};
+        const heat = c.crowd_heat || "--";
+        const mult = Number(c.position_multiplier ?? 1.0);
+
+        const heatBadge = $("crowdHeatBadge");
+        heatBadge.textContent = "明日情绪温度: " + heat;
+        if (heat === "温和偏暖") {
+          heatBadge.className = "badge ok";
+        } else if (heat === "拥挤过热") {
+          heatBadge.className = "badge warn";
+        } else if (heat === "恐慌抛售") {
+          heatBadge.className = "badge danger";
+        } else {
+          heatBadge.className = "badge info";
+        }
+
+        const multBadge = $("crowdMultBadge");
+        multBadge.textContent = "仓位安全系数: " + Math.round(mult * 100) + "%";
+        multBadge.className = "badge " + (mult >= 0.9 ? "ok" : mult >= 0.7 ? "info" : "warn");
+
+        const parts = Array.isArray(c.participants) ? c.participants : [];
+        const grid = $("crowdGrid");
+        if (!parts.length) {
+          grid.innerHTML = "<div class='crowd-item'><div class='crowd-move'>暂无情绪推演数据</div></div>";
+        } else {
+          grid.innerHTML = parts
+            .map(
+              (item) =>
+                "<div class='crowd-item'>" +
+                "<div class='crowd-item-head'>" +
+                "<span class='crowd-group'>" + esc(item.group || "") + "</span>" +
+                "<span class='crowd-stance'>" + esc(item.stance || "") + "</span>" +
+                "</div>" +
+                "<div class='crowd-move'>" + esc(item.likely_move || "") + "</div>" +
+                "</div>"
+            )
+            .join("");
+        }
+
+        $("crowdTacticalNote").textContent = "战术微调建议：" + (c.tactical_note || "按计划稳步执行。");
+      }
+
+      // ---- Render Real-Time Quote Strip ----
+      function renderRealtimeQuotes(quotesMap, symbolsOrder) {
+        const grid = $("realtimeQuoteGrid");
+        if (!grid) return;
+        const map = quotesMap && typeof quotesMap === "object" ? quotesMap : {};
+        const order = [];
+        const seen = new Set();
+        (Array.isArray(symbolsOrder) ? symbolsOrder : []).forEach((s) => {
+          const sym = String(s || "").trim();
+          if (sym && !seen.has(sym)) {
+            seen.add(sym);
+            order.push(sym);
+          }
+        });
+        Object.keys(map).forEach((s) => {
+          if (!seen.has(s)) {
+            seen.add(s);
+            order.push(s);
+          }
+        });
+
+        if (!order.length) {
+          grid.innerHTML = "<div class='realtime-item'><div class='realtime-ts'>暂无实时行情数据</div></div>";
+          return;
+        }
+
+        grid.innerHTML = order
+          .map((sym) => {
+            const q = map[sym];
+            if (!q) {
+              return (
+                "<div class='realtime-item'>" +
+                "<div class='realtime-item-head'><span class='realtime-sym'>" + esc(sym) + "</span><span class='badge warn'>缓存/演示</span></div>" +
+                "<div class='realtime-price-row'><span class='realtime-price num'>--</span><span class='realtime-chg num muted'>--</span></div>" +
+                "<div class='realtime-ts'>暂无报价</div>" +
+                "</div>"
+              );
+            }
+            const label = q.name && q.name !== q.symbol ? q.name + " (" + q.symbol + ")" : (q.symbol || sym);
+            const priceNum = Number(q.price);
+            const priceStr = Number.isFinite(priceNum) && priceNum > 0 ? fmtNum(priceNum, priceNum < 10 ? 4 : 2) : "--";
+            const chgNum = q.change_pct === null || q.change_pct === undefined ? NaN : Number(q.change_pct);
+            const chgClass = Number.isNaN(chgNum) ? "muted" : chgNum > 0 ? "pos" : chgNum < 0 ? "neg" : "muted";
+            const chgStr = Number.isNaN(chgNum) ? "--" : fmtPct(chgNum, 2);
+            const isLive = q.is_realtime === true;
+            const badgeHtml = isLive ? "<span class='badge ok'>实时盘口</span>" : "<span class='badge warn'>缓存/演示</span>";
+            const tsStr = q.timestamp ? String(q.timestamp).replace("T", " ") : "--";
+
+            return (
+              "<div class='realtime-item'>" +
+              "<div class='realtime-item-head'>" +
+              "<span class='realtime-sym' title='" + esc(label) + "'>" + esc(label) + "</span>" +
+              badgeHtml +
+              "</div>" +
+              "<div class='realtime-price-row'>" +
+              "<span class='realtime-price num'>" + esc(priceStr) + "</span>" +
+              "<span class='realtime-chg num " + chgClass + "'>" + esc(chgStr) + "</span>" +
+              "</div>" +
+              "<div class='realtime-ts num'>" + esc(tsStr) + "</div>" +
+              "</div>"
+            );
+          })
+          .join("");
+      }
+
+      // ---- Render Multi-Factor Comprehensive Impact Model ----
+      function renderImpactModel(impact) {
+        const m = impact || {};
+        const regime = m.regime_label || "--";
+        const uncertainty = Math.max(0, Math.min(1, Number(m.uncertainty ?? 0)));
+        const confidence = Math.max(0, Math.min(1, Number(m.confidence ?? 0)));
+        const composite = Number(m.composite_score ?? 0);
+        const posMult = Number(m.position_multiplier ?? 1);
+
+        const regBadge = $("impactRegimeBadge");
+        if (regBadge) {
+          regBadge.textContent = "综合结论: " + regime;
+          if (regime === "顺风趋势") regBadge.className = "badge ok";
+          else if (regime === "恐慌承压") regBadge.className = "badge danger";
+          else if (regime === "过热警惕" || regime === "避险防御") regBadge.className = "badge warn";
+          else regBadge.className = "badge info";
+        }
+
+        const multBadge = $("impactMultBadge");
+        if (multBadge) {
+          multBadge.textContent = "综合仓位系数: " + Math.round(posMult * 100) + "%";
+          multBadge.className = "badge " + (posMult >= 0.85 ? "ok" : posMult >= 0.65 ? "info" : "warn");
+        }
+
+        const compEl = $("impactCompositeScore");
+        if (compEl) {
+          compEl.textContent = (composite >= 0 ? "+" : "") + fmtNum(composite, 2);
+          compEl.className = "impact-metric-val num " + (composite > 0.05 ? "pos" : composite < -0.05 ? "neg" : "muted");
+        }
+        if ($("impactConfidence")) $("impactConfidence").textContent = Math.round(confidence * 100) + "%";
+        if ($("impactPosMult")) $("impactPosMult").textContent = Math.round(posMult * 100) + "%";
+
+        const uncPct = Math.round(uncertainty * 100);
+        if ($("impactUncertaintyPct")) $("impactUncertaintyPct").textContent = uncPct + "%";
+        const uncBar = $("impactUncertaintyBar");
+        if (uncBar) {
+          uncBar.style.width = uncPct + "%";
+          uncBar.style.background = uncertainty >= 0.7 ? "var(--red)" : uncertainty >= 0.4 ? "var(--amber)" : "var(--green)";
+        }
+
+        if ($("impactSummaryPlain")) {
+          $("impactSummaryPlain").textContent = m.summary_plain || "暂无多因子综合研判说明。";
+        }
+
+        const listEl = $("impactFactorsList");
+        if (!listEl) return;
+        const factors = Array.isArray(m.factors) ? m.factors : [];
+        if (!factors.length) {
+          listEl.innerHTML = "<div class='factor-item'><div class='factor-reason'>暂无 6 因子拆解数据</div></div>";
+          return;
+        }
+
+        listEl.innerHTML = factors
+          .map((f) => {
+            const score = Math.max(-1, Math.min(1, Number(f.score ?? 0)));
+            const contrib = Number(f.contribution ?? 0);
+            const widthPct = (Math.abs(score) * 50).toFixed(2);
+            const leftPct = (score >= 0 ? 50 : 50 - Math.abs(score) * 50).toFixed(2);
+            const barClass = score >= 0 ? "pos" : "neg";
+            const label = f.impact_label || "中性观望";
+            const badgeClass = label === "正面支撑" ? "ok" : label === "负面拖累" ? "danger" : "info";
+            const scoreStr = (score >= 0 ? "+" : "") + fmtNum(score, 2);
+            const contribStr = (contrib >= 0 ? "+" : "") + fmtNum(contrib, 3);
+
+            return (
+              "<div class='factor-item'>" +
+              "<div class='factor-head'>" +
+              "<div class='factor-title-wrap'>" +
+              "<span class='factor-name'>" + esc(f.name || f.id || "") + "</span>" +
+              "<span class='badge " + badgeClass + "'>" + esc(label) + "</span>" +
+              "</div>" +
+              "<span class='factor-nums num'>得分 " + esc(scoreStr) + " · 贡献 " + esc(contribStr) + "</span>" +
+              "</div>" +
+              "<div class='factor-bi-bar' aria-hidden='true'>" +
+              "<div class='factor-bi-zero'></div>" +
+              "<div class='factor-bi-fill " + barClass + "' style='left:" + leftPct + "%; width:" + widthPct + "%;'></div>" +
+              "</div>" +
+              "<div class='factor-reason'>" + esc(f.plain_reason || "") + "</div>" +
+              "</div>"
+            );
+          })
+          .join("");
+      }
+
+      // ---- Render 3-Candidate OOS Comparison Table (Inside Expert Drawer) ----
+      function renderCandidatesTable(candidates) {
+        const tbody = $("candidatesTableBody");
+        if (!tbody) return;
+        const list = Array.isArray(candidates) ? candidates : [];
+        if (!list.length) {
+          tbody.innerHTML = "<tr><td colspan='7' class='muted'>当前为手动单策略回测，点击顶部板块按钮可查看 3 套方案自动比武明细。</td></tr>";
+          return;
+        }
+        tbody.innerHTML = list
+          .map((c) => {
+            const rankTag = c.selected ? ("#" + c.rank + " 胜出") : ("#" + c.rank + " 淘汰");
+            const warnText = c.overfit_warning ? "有预警" : "稳健通过";
+            const warnClass = c.overfit_warning ? "warn-text" : "pos";
+            return (
+              "<tr>" +
+              "<td class='" + (c.selected ? "pos" : "muted") + "' style='font-weight:700;'>" + esc(rankTag) + "</td>" +
+              "<td>" + esc(c.name) + "</td>" +
+              "<td class='num'>" + esc(fmtNum(c.oos_score, 2)) + "</td>" +
+              "<td class='num'>" + esc(fmtPct(c.test_return)) + "</td>" +
+              "<td class='num'>" + esc(fmtNum(c.test_sharpe, 2)) + "</td>" +
+              "<td class='num'>" + esc(fmtPct(-Math.abs(Number(c.test_max_drawdown || 0)))) + "</td>" +
+              "<td class='" + warnClass + "'>" + esc(warnText) + "</td>" +
+              "</tr>"
+            );
+          })
+          .join("");
+      }
+
+      // ---- Render KPIs ----
+      function renderKPIs(data) {
+        const m = data.metrics || {};
+        const totalRet = m.total_return;
+        const benchRet = m.benchmark_return;
+        const maxDD = m.max_drawdown;
+        const benchDD = m.benchmark_max_drawdown;
+        const sharpe = m.sharpe_ratio;
+        const cagr = m.cagr;
+        const alpha = m.alpha;
+        const beta = m.beta;
+        const qKelly = m.quarter_kelly;
+        const winRate = m.win_rate;
+        const tradeCount = m.trade_count;
+        const totalFees = m.total_fees;
+        const capital = Number(data.params && data.params.capital ? data.params.capital : 1000);
+
+        const retEl = $("kpiTotalReturn");
+        retEl.textContent = fmtPct(totalRet);
+        retEl.className = "kpi-value num " + (Number(totalRet) >= 0 ? "pos" : "neg");
+        $("kpiStrategyTag").textContent = data.strategy === "dual_momentum" ? "双动量" : (data.symbol || "趋势均线");
+        $("kpiBenchCompare").textContent = "买入持有基准: " + fmtPct(benchRet);
+
+        const ddEl = $("kpiMaxDD");
+        ddEl.textContent = fmtPct(-Math.abs(Number(maxDD || 0)));
+        ddEl.className = "kpi-value num " + (Math.abs(Number(maxDD || 0)) > 0.2 ? "neg" : "warn-text");
+        $("kpiBenchDD").textContent = "基准最大回撤: " + (benchDD !== undefined && benchDD !== null ? fmtPct(-Math.abs(Number(benchDD))) : "--");
+
+        const shEl = $("kpiSharpe");
+        shEl.textContent = fmtNum(sharpe, 2);
+        shEl.className = "kpi-value num " + (Number(sharpe) >= 1 ? "pos" : Number(sharpe) < 0 ? "neg" : "");
+        $("kpiCagr").textContent = "年化收益 (CAGR): " + fmtPct(cagr);
+
+        const abEl = $("kpiAlphaBeta");
+        abEl.textContent = (alpha !== undefined && alpha !== null ? fmtPct(alpha, 1) : "--") + " / " + fmtNum(beta, 2);
+        abEl.className = "kpi-value num " + (Number(alpha) > 0 ? "pos" : Number(alpha) < 0 ? "neg" : "");
+        $("kpiAlphaDesc").textContent =
+          Number(alpha) > 0.01 ? "存在正超额收益 (真 Alpha)" :
+          Number(alpha) < -0.01 ? "跑输大盘风险调整基准" : "收益主要来自市场 Beta";
+
+        $("kpiKelly").textContent = qKelly !== undefined && qKelly !== null ? fmtPct(qKelly, 1) : "--";
+        $("kpiWinRate").textContent = "胜率 " + fmtPct(winRate, 1) + " · 共 " + (tradeCount ?? 0) + " 笔";
+
+        const feeVal = Number(totalFees || 0);
+        const feeRatio = capital > 0 ? feeVal / capital : 0;
+        const feeEl = $("kpiFees");
+        feeEl.textContent = fmtMoney(feeVal);
+        feeEl.className = "kpi-value num " + (feeRatio >= 0.05 ? "neg" : feeRatio >= 0.02 ? "warn-text" : "");
+        $("kpiFeePct").textContent = "占初始本金: " + fmtPct(feeRatio, 2);
+
+        // 5-RMB fee trap highlight banner
+        const feeBanner = $("feeTrapBanner");
+        const minFee = Number(data.params && data.params.min_fee ? data.params.min_fee : 0);
+        if (minFee >= 5 && capital <= 5000 && feeRatio >= 0.03) {
+          feeBanner.textContent =
+            "手续费陷阱警报：本金 " + capital + " 元叠加单笔最低 " + minFee +
+            " 元佣金，累计手续费已吞噬本金的 " + (feeRatio * 100).toFixed(2) +
+            "%！小资金高频调仓会被最低佣金吃光利润，建议切换「0 元(免五/ETF低佣)」对比差异。";
+          feeBanner.classList.add("show");
+        } else {
+          feeBanner.classList.remove("show");
+          feeBanner.textContent = "";
+        }
+      }
+
+      // ---- Render Strategy Audit Card (Plain Chinese) ----
+      function renderAudit(data) {
+        const audit = data.audit || {};
+        const train = audit.train || {};
+        const test = audit.test || {};
+        const overfit = Boolean(audit.overfit_warning || audit.overfit_flag || audit.is_overfit);
+        const verdict = audit.verdict || (overfit ? "需警惕过拟合" : "样本外表现稳健");
+
+        const badge = $("overfitBadge");
+        badge.textContent = verdict;
+        badge.className = "badge " + (overfit ? "warn" : "ok");
+
+        const rows = [
+          ["总收益率", fmtPct(train.total_return), fmtPct(test.total_return)],
+          ["年化收益 (CAGR)", fmtPct(train.cagr), fmtPct(test.cagr)],
+          ["最大回撤", fmtPct(-Math.abs(Number(train.max_drawdown || 0))), fmtPct(-Math.abs(Number(test.max_drawdown || 0)))],
+          ["夏普比率", fmtNum(train.sharpe_ratio, 2), fmtNum(test.sharpe_ratio, 2)],
+          ["胜率", fmtPct(train.win_rate, 1), fmtPct(test.win_rate, 1)],
+          ["交易次数", String(train.trade_count ?? "--"), String(test.trade_count ?? "--")],
+        ];
+
+        const tbody = $("auditTableBody");
+        tbody.innerHTML = rows
+          .map((r) => "<tr><td>" + esc(r[0]) + "</td><td class='num'>" + esc(r[1]) + "</td><td class='num'>" + esc(r[2]) + "</td></tr>")
+          .join("");
+
+        const notes = [];
+        const trainSh = Number(train.sharpe_ratio || 0);
+        const testSh = Number(test.sharpe_ratio || 0);
+        if (overfit || (trainSh > 0.5 && testSh < trainSh * 0.5)) {
+          notes.push({
+            level: "warn",
+            title: "过拟合警示（历史背题，考场失分）",
+            body: "训练集表现明显优于样本外测试集（夏普 " + fmtNum(trainSh, 2) + " → " + fmtNum(testSh, 2) + "）。这意味着策略可能过度迎合了过去行情，切勿直接盲目重仓。",
+          });
+        } else {
+          notes.push({
+            level: "ok",
+            title: "样本外一致性检验通过",
+            body: "策略在未参与参数拟合的后 30% 样本外行情中保持了相对稳定的风险收益特征（夏普 " + fmtNum(testSh, 2) + "）。",
+          });
+        }
+
+        const m = data.metrics || {};
+        notes.push({
+          level: Number(m.alpha || 0) >= 0 ? "ok" : "warn",
+          title: "真 Alpha 与大盘 Beta 拆解",
+          body: "Beta=" + fmtNum(m.beta, 2) + "（随大盘波动的敏感度），年化 Alpha=" + fmtPct(m.alpha, 2) + "。如果 Beta 很高而 Alpha 为负，说明赚钱主要靠大盘上涨，不如直接定投指数。",
+        });
+
+        notes.push({
+          level: "info",
+          title: "四分之一凯利仓位建议",
+          body: "根据胜率与盈亏比测算，建议单策略最大仓位不超过 " + fmtPct(m.quarter_kelly, 1) + "。只取全凯利的 1/4 是为了给未知黑天鹅留出安全垫。",
+        });
+
+        if (audit.overfit_reasons && Array.isArray(audit.overfit_reasons)) {
+          audit.overfit_reasons.forEach((reason) => {
+            notes.push({ level: "warn", title: "样本外体检细项", body: String(reason) });
+          });
+        }
+
+        if (audit.notes && Array.isArray(audit.notes)) {
+          audit.notes.forEach((n) => {
+            notes.push({ level: "info", title: "系统体检补充", body: String(n) });
+          });
+        }
+
+        if (data.anomalies && data.anomalies.length > 0) {
+          notes.push({
+            level: "warn",
+            title: "数据清洗提示 (" + data.anomalies.length + " 项)",
+            body: data.anomalies.slice(0, 3).map((a) => (typeof a === "string" ? a : JSON.stringify(a))).join("；"),
+          });
+        }
+
+        $("auditNotes").innerHTML = notes
+          .map(
+            (n) =>
+              "<div class='note-item " + esc(n.level) + "'>" +
+              "<span class='note-title'>" + esc(n.title) + "</span>" +
+              "<div class='note-body'>" + esc(n.body) + "</div></div>"
+          )
+          .join("");
+      }
+
+      // ---- Render Correlation Heatmap ----
+      function corrColor(val) {
+        const v = Math.max(-1, Math.min(1, Number(val || 0)));
+        if (v >= 0.75) return "rgba(239, 68, 68, 0.42)";
+        if (v >= 0.4) return "rgba(245, 158, 11, 0.28)";
+        if (v <= -0.3) return "rgba(56, 189, 248, 0.30)";
+        return "rgba(148, 163, 184, 0.12)";
+      }
+
+      function renderCorrelation(corr) {
+        const container = $("corrContainer");
+        const warnBox = $("corrWarnings");
+        const badge = $("corrWarnBadge");
+
+        if (!corr || !corr.symbols || !corr.symbols.length) {
+          container.innerHTML = "<p class='muted'>至少需要 2 个标的才能计算相关性矩阵。</p>";
+          warnBox.innerHTML = "";
+          badge.textContent = "单标的";
+          badge.className = "badge";
+          return;
+        }
+
+        const syms = corr.symbols;
+        const mat = corr.matrix || {};
+        let html = "<table class='heatmap-table'><thead><tr><th>标的</th>";
+        syms.forEach((s) => { html += "<th>" + esc(s) + "</th>"; });
+        html += "</tr></thead><tbody>";
+
+        syms.forEach((rowSym, ri) => {
+          html += "<tr><th>" + esc(rowSym) + "</th>";
+          syms.forEach((colSym, ci) => {
+            let val = 0;
+            if (Array.isArray(mat)) {
+              val = mat[ri] && mat[ri][ci] !== undefined ? mat[ri][ci] : 0;
+            } else if (mat[rowSym] && mat[rowSym][colSym] !== undefined) {
+              val = mat[rowSym][colSym];
+            }
+            const bg = ri === ci ? "rgba(148,163,184,0.18)" : corrColor(val);
+            html += "<td class='heatmap-cell' style='background:" + bg + ";'>" + esc(Number(val).toFixed(2)) + "</td>";
+          });
+          html += "</tr>";
+        });
+        html += "</tbody></table>";
+        container.innerHTML = html;
+
+        const warnings = corr.warnings || [];
+        if (warnings.length > 0) {
+          badge.textContent = "发现 " + warnings.length + " 组高相关";
+          badge.className = "badge warn";
+          warnBox.innerHTML = warnings
+            .map(
+              (w) =>
+                "<div class='note-item warn'><span class='note-title'>伪分散预警</span>" +
+                "<div class='note-body'>" + esc(typeof w === "string" ? w : JSON.stringify(w)) + "</div></div>"
+            )
+            .join("");
+        } else {
+          badge.textContent = "分散度良好";
+          badge.className = "badge ok";
+          warnBox.innerHTML =
+            "<div class='note-item ok'><span class='note-title'>有效分散配置</span>" +
+            "<div class='note-body'>标的池中未发现过高同向相关性，资产间具备良好的风险对冲效果。</div></div>";
+        }
+      }
+
+      // ---- Render Risk Gate & Paper Ledger ----
+      function renderRiskAndPaper(riskObj, paperObj) {
+        const risk = riskObj || {};
+        const paper = paperObj || {};
+        const allowed = risk.allowed !== undefined ? Boolean(risk.allowed) : true;
+        const killActive = Boolean(risk.kill_switch_active || risk.kill_exists);
+
+        const badge = $("riskVerdictBadge");
+        if (killActive) {
+          badge.textContent = "KILL 熔断已触发";
+          badge.className = "badge danger";
+        } else if (!allowed) {
+          badge.textContent = "风控拦截中";
+          badge.className = "badge danger";
+        } else {
+          badge.textContent = "风控门禁放行";
+          badge.className = "badge ok";
+        }
+
+        const killEl = $("riskKill");
+        killEl.textContent = killActive ? "已触发 (禁止开仓)" : "正常 (未发现 KILL 文件)";
+        killEl.className = "risk-item-val " + (killActive ? "neg" : "pos");
+
+        const dd = risk.current_drawdown !== undefined ? risk.current_drawdown : 0;
+        const maxDD = risk.max_drawdown_limit !== undefined ? risk.max_drawdown_limit : 0.15;
+        $("riskDrawdown").textContent = fmtPct(-Math.abs(Number(dd)), 1) + " / -" + (Number(maxDD) * 100).toFixed(0) + "%";
+
+        const losses = risk.consecutive_losses !== undefined ? risk.consecutive_losses : 0;
+        const maxLosses = risk.max_consecutive_losses !== undefined ? risk.max_consecutive_losses : 3;
+        $("riskLosses").textContent = losses + " / " + maxLosses + " 次";
+
+        const eq = paper.equity !== undefined ? paper.equity : (paper.total_equity !== undefined ? paper.total_equity : paper.cash);
+        $("paperEquity").textContent = eq !== undefined ? fmtMoney(eq) : "--";
+
+        const reasons = risk.reasons || risk.violations || [];
+        const reasonsEl = $("riskReasons");
+        if (reasons.length > 0) {
+          reasonsEl.innerHTML = reasons
+            .map(
+              (r) =>
+                "<div class='note-item danger'><span class='note-title'>风控拦截原因</span>" +
+                "<div class='note-body'>" + esc(r) + "</div></div>"
+            )
+            .join("");
+        } else {
+          reasonsEl.innerHTML =
+            "<div class='note-item ok'><span class='note-title'>所有硬风控规则正常</span>" +
+            "<div class='note-body'>如需紧急熔断，可在项目根目录创建空文件 KILL，系统将立即拒绝一切新开仓指令。</div></div>";
+        }
+      }
+
+      // ---- Render Trades / Paper Orders Table ----
+      function renderTradesTable() {
+        const head = $("tradesHead");
+        const body = $("tradesBody");
+
+        if (state.activeTradeTab === "backtest") {
+          head.innerHTML =
+            "<tr><th>日期</th><th>方向</th><th>标的</th><th>成交价</th><th>数量</th><th>手续费</th><th>说明 / 盈亏</th></tr>";
+          const trades = (state.backtestData && state.backtestData.trades) || [];
+          if (!trades.length) {
+            body.innerHTML = "<tr><td colspan='7' class='muted'>本次回测期间未触发交易信号</td></tr>";
+            return;
+          }
+          body.innerHTML = trades
+            .slice(-60)
+            .reverse()
+            .map((t) => {
+              const side = String(t.side || t.action || "--").toUpperCase();
+              const isBuy = side.includes("BUY") || side.includes("LONG");
+              const pnl = t.pnl !== undefined && t.pnl !== null ? "盈亏 " + fmtMoney(t.pnl) : (t.reason || "--");
+              return (
+                "<tr>" +
+                "<td class='num'>" + esc(String(t.date || t.entry_date || "--").slice(0, 10)) + "</td>" +
+                "<td class='" + (isBuy ? "pos" : "neg") + "' style='font-weight:600;'>" + esc(side) + "</td>" +
+                "<td>" + esc(t.symbol || (state.backtestData && state.backtestData.symbol) || "--") + "</td>" +
+                "<td class='num'>" + esc(fmtNum(t.price, 2)) + "</td>" +
+                "<td class='num'>" + esc(fmtNum(t.shares !== undefined ? t.shares : t.qty, 4)) + "</td>" +
+                "<td class='num'>" + esc(fmtMoney(t.fee !== undefined ? t.fee : t.commission)) + "</td>" +
+                "<td>" + esc(pnl) + "</td>" +
+                "</tr>"
+              );
+            })
+            .join("");
+        } else {
+          head.innerHTML =
+            "<tr><th>时间</th><th>方向</th><th>标的</th><th>价格</th><th>数量</th><th>手续费</th><th>备注</th></tr>";
+          const orders = (state.paperData && state.paperData.orders) || [];
+          if (!orders.length) {
+            body.innerHTML = "<tr><td colspan='7' class='muted'>模拟盘暂无历史订单（可通过 CLI 提交模拟单）</td></tr>";
+            return;
+          }
+          body.innerHTML = orders
+            .map((o) => {
+              const side = String(o.side || "--").toUpperCase();
+              const isBuy = side.includes("BUY");
+              return (
+                "<tr>" +
+                "<td class='num'>" + esc(String(o.timestamp || o.created_at || o.date || "--").slice(0, 19)) + "</td>" +
+                "<td class='" + (isBuy ? "pos" : "neg") + "' style='font-weight:600;'>" + esc(side) + "</td>" +
+                "<td>" + esc(o.symbol || "--") + "</td>" +
+                "<td class='num'>" + esc(fmtNum(o.price, 2)) + "</td>" +
+                "<td class='num'>" + esc(fmtNum(o.qty !== undefined ? o.qty : o.shares, 4)) + "</td>" +
+                "<td class='num'>" + esc(fmtMoney(o.fee !== undefined ? o.fee : o.commission)) + "</td>" +
+                "<td>" + esc(o.note || o.reason || "--") + "</td>" +
+                "</tr>"
+              );
+            })
+            .join("");
+        }
+      }
+
+      // ---- API Calls ----
+      async function fetchHealth() {
+        const badge = $("healthBadge");
+        try {
+          const res = await fetch("/api/health");
+          const data = await res.json();
+          if (res.ok && data.ok) {
+            badge.className = "badge ok";
+            badge.innerHTML = "<span class='dot'></span><span>服务在线 · " + esc(data.mode || "paper-only") + "</span>";
+          } else {
+            badge.className = "badge danger";
+            badge.textContent = "服务异常";
+          }
+        } catch (err) {
+          badge.className = "badge danger";
+          badge.textContent = "无法连接本地服务";
+        }
+      }
+
+      async function fetchRiskAndPaper() {
+        try {
+          const [riskRes, paperRes] = await Promise.all([fetch("/api/risk"), fetch("/api/paper")]);
+          if (riskRes.ok) state.riskData = await riskRes.json();
+          if (paperRes.ok) state.paperData = await paperRes.json();
+          renderRiskAndPaper(state.riskData, state.paperData && state.paperData.status ? state.paperData.status : state.paperData);
+          if (state.activeTradeTab === "paper") renderTradesTable();
+        } catch (_) {}
+      }
+
+      function syncSectorButtons() {
+        document.querySelectorAll(".sector-btn").forEach((btn) => {
+          btn.classList.toggle("active", btn.getAttribute("data-sector") === state.activeSector);
+        });
+      }
+
+      function applyAutoSectorPayload(data, src, cap, minFee) {
+        const bestBt = data.best_backtest || {};
+        const fp = data.final_plan || {};
+        const adapted = {
+          strategy: fp.chosen_strategy_key || bestBt.strategy || "trend_ma",
+          symbol: data.primary_symbol || "QQQ",
+          symbols: data.symbols || [],
+          source: data.source || src,
+          params: data.params || { capital: Number(cap), min_fee: Number(minFee), stop_loss: 0.06 },
+          bars: data.bars || [],
+          anomalies: data.anomalies || [],
+          equity_curve: bestBt.equity_curve || [],
+          trades: bestBt.trades || [],
+          metrics: data.metrics || {},
+          audit: data.best_audit || {},
+          correlation: data.correlation || {},
+          risk: data.risk || {},
+          action_plan: fp,
+        };
+        state.backtestData = adapted;
+
+        // Sync advanced controls to winning strategy so user can tweak seamlessly
+        $("symbols").value = (data.symbols || []).join(",");
+        if ($("symbol")) $("symbol").value = data.primary_symbol || "QQQ";
+        if ($("strategy")) $("strategy").value = adapted.strategy;
+        if ($("inverse")) $("inverse").checked = Boolean(bestBt.params && bestBt.params.allow_inverse);
+        updateStrategyControls();
+        syncPresetButtons();
+
+        const srcBadge = $("dataSourceBadge");
+        srcBadge.textContent = "数据源: " + (data.source || src);
+        srcBadge.className = "badge info";
+
+        $("chartSubtitle").textContent =
+          (data.sector_name || "") + " · 胜出方案「" + (fp.chosen_strategy_name || "") + "」净值 vs 一直拿着不动";
+
+        renderRealtimeQuotes(data.realtime_quotes, data.symbols);
+        renderActionPlan(fp, adapted);
+        renderCrowdSimulation(data.crowd_simulation);
+        renderImpactModel(data.impact_model);
+        renderCharts(adapted.bars, adapted.equity_curve, adapted.trades);
+        renderKPIs(adapted);
+        renderCandidatesTable(data.candidates_summary);
+        renderAudit(adapted);
+        renderCorrelation(adapted.correlation);
+
+        const mergedRisk = Object.assign({}, state.riskData || {}, adapted.risk || {});
+        renderRiskAndPaper(mergedRisk, state.paperData && state.paperData.status ? state.paperData.status : state.paperData);
+        renderTradesTable();
+      }
+
+      async function runAutoSector(sectorId) {
+        const sid = sectorId || state.activeSector || "us_core";
+        state.activeSector = sid;
+        syncSectorButtons();
+        showError("");
+        setLoading(true);
+        try {
+          const cap = $("simpleCapital").value || "1000";
+          const minFee = $("simpleMinFee").value || "0";
+          const src = $("source") ? $("source").value : "auto";
+
+          // Sync advanced inputs inside expert drawer
+          $("capital").value = cap;
+          $("minFee").value = minFee;
+
+          const params = new URLSearchParams({
+            sector: sid,
+            capital: cap,
+            min_fee: minFee,
+            source: src,
+          });
+          const res = await fetch("/api/auto-sector?" + params.toString());
+          const data = await res.json();
+          if (!res.ok || data.error) {
+            throw new Error(data.error || ("HTTP " + res.status));
+          }
+          applyAutoSectorPayload(data, src, cap, minFee);
+        } catch (err) {
+          showError(err && err.message ? err.message : String(err));
+        } finally {
+          setLoading(false);
+        }
+      }
+
+      async function refreshRealtimeQuotes() {
+        const btn = $("refreshRealtimeBtn");
+        const statusEl = $("realtimeStatusText");
+        if (btn) {
+          btn.disabled = true;
+          btn.classList.add("loading");
+        }
+        if (statusEl) {
+          statusEl.textContent = "正在刷新实时行情...";
+          statusEl.className = "realtime-status";
+        }
+        try {
+          const sid = state.activeSector || "us_core";
+          const cap = $("simpleCapital").value || "1000";
+          const minFee = $("simpleMinFee").value || "0";
+          const src = $("source") ? $("source").value : "auto";
+          const params = new URLSearchParams({
+            sector: sid,
+            capital: cap,
+            min_fee: minFee,
+            source: src,
+            realtime: "1",
+          });
+          const res = await fetch("/api/auto-sector?" + params.toString());
+          const data = await res.json();
+          if (!res.ok || data.error) {
+            throw new Error(data.error || ("HTTP " + res.status));
+          }
+          applyAutoSectorPayload(data, src, cap, minFee);
+          if (statusEl) {
+            statusEl.textContent = "已刷新";
+            statusEl.className = "realtime-status";
+          }
+        } catch (err) {
+          const msg = err && err.message ? err.message : String(err);
+          if (statusEl) {
+            statusEl.textContent = "刷新失败：" + msg;
+            statusEl.className = "realtime-status error";
+          }
+        } finally {
+          if (btn) {
+            btn.disabled = false;
+            btn.classList.remove("loading");
+          }
+        }
+      }
+
+      async function runBacktest() {
+        showError("");
+        setLoading(true);
+        try {
+          const params = new URLSearchParams({
+            strategy: $("strategy").value,
+            symbol: $("symbol").value,
+            symbols: $("symbols").value.trim() || "QQQ,SPY,GLD,TLT",
+            source: $("source").value,
+            capital: $("capital").value || "1000",
+            min_fee: $("minFee").value || "0",
+            stop_loss: $("stopLoss").value || "0.06",
+            inverse: $("inverse").checked ? "1" : "0",
+            fast: $("fast").value || "20",
+            slow: $("slow").value || "60",
+          });
+
+          const res = await fetch("/api/backtest?" + params.toString());
+          const data = await res.json();
+          if (!res.ok || data.error) {
+            throw new Error(data.error || ("HTTP " + res.status));
+          }
+
+          state.backtestData = data;
+
+          const srcBadge = $("dataSourceBadge");
+          srcBadge.textContent = "数据源: " + (data.source || params.get("source"));
+          srcBadge.className = "badge info";
+
+          $("chartSubtitle").textContent =
+            (data.strategy === "dual_momentum" ? "多ETF双动量轮动" : ("趋势均线 " + (data.symbol || ""))) +
+            " · 策略净值 vs 买入持有基准";
+
+          renderKPIs(data);
+          renderCandidatesTable([]);
+          renderRealtimeQuotes(data.realtime_quotes, data.symbols);
+          renderActionPlan(data.action_plan, data);
+          renderImpactModel(data.impact_model);
+          renderCharts(data.bars || [], data.equity_curve || [], data.trades || []);
+          renderAudit(data);
+          renderCorrelation(data.correlation);
+
+          // Combine live risk with backtest risk verdict
+          const mergedRisk = Object.assign({}, state.riskData || {}, data.risk || {});
+          renderRiskAndPaper(mergedRisk, state.paperData && state.paperData.status ? state.paperData.status : state.paperData);
+          renderTradesTable();
+        } catch (err) {
+          showError(err && err.message ? err.message : String(err));
+        } finally {
+          setLoading(false);
+        }
+      }
+
+      const UNIVERSE_PRESETS = {
+        us: {
+          symbols: "QQQ,SPY,GLD,TLT",
+          defaultSymbol: "QQQ",
+          members: ["QQQ", "SPY", "GLD", "TLT"],
+        },
+        cn: {
+          symbols: "513100.SS,518880.SS,511010.SS",
+          defaultSymbol: "513100.SS",
+          members: ["513100.SS", "518880.SS", "511010.SS"],
+        },
+        sector: {
+          symbols: "SMH,XLE,GLD,TLT",
+          defaultSymbol: "SMH",
+          members: ["SMH", "XLE", "GLD", "TLT"],
+        },
+      };
+
+      function syncPresetButtons() {
+        const current = $("symbols").value
+          .split(",")
+          .map((s) => s.trim().toUpperCase())
+          .filter(Boolean)
+          .join(",");
+        $("presetUS").classList.toggle("active", current === UNIVERSE_PRESETS.us.symbols);
+        $("presetCN").classList.toggle("active", current === UNIVERSE_PRESETS.cn.symbols);
+        $("presetSector").classList.toggle("active", current === UNIVERSE_PRESETS.sector.symbols);
+      }
+
+      function applyUniversePreset(presetKey) {
+        const preset = UNIVERSE_PRESETS[presetKey];
+        if (!preset) return;
+        $("symbols").value = preset.symbols;
+        if (!preset.members.includes($("symbol").value)) {
+          $("symbol").value = preset.defaultSymbol;
+        }
+        syncPresetButtons();
+        runBacktest();
+      }
+
+      // ---- Event Wiring ----
+      document.querySelectorAll(".sector-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const sid = btn.getAttribute("data-sector") || "us_core";
+          runAutoSector(sid);
+        });
+      });
+      $("autoRunBtn").addEventListener("click", () => runAutoSector(state.activeSector));
+      if ($("refreshRealtimeBtn")) {
+        $("refreshRealtimeBtn").addEventListener("click", refreshRealtimeQuotes);
+      }
+      $("simpleCapital").addEventListener("change", () => {
+        $("capital").value = $("simpleCapital").value;
+      });
+      $("simpleMinFee").addEventListener("change", () => {
+        $("minFee").value = $("simpleMinFee").value;
+      });
+
+      $("strategy").addEventListener("change", updateStrategyControls);
+      $("runBtn").addEventListener("click", runBacktest);
+      $("presetUS").addEventListener("click", () => applyUniversePreset("us"));
+      $("presetCN").addEventListener("click", () => applyUniversePreset("cn"));
+      $("presetSector").addEventListener("click", () => applyUniversePreset("sector"));
+      $("symbols").addEventListener("input", syncPresetButtons);
+
+      $("tabBacktestTrades").addEventListener("click", () => {
+        state.activeTradeTab = "backtest";
+        $("tabBacktestTrades").classList.add("active");
+        $("tabPaperOrders").classList.remove("active");
+        renderTradesTable();
+      });
+
+      $("tabPaperOrders").addEventListener("click", () => {
+        state.activeTradeTab = "paper";
+        $("tabPaperOrders").classList.add("active");
+        $("tabBacktestTrades").classList.remove("active");
+        renderTradesTable();
+      });
+
+      window.addEventListener("resize", () => {
+        if (state.backtestData) {
+          renderCharts(
+            state.backtestData.bars || [],
+            state.backtestData.equity_curve || [],
+            state.backtestData.trades || []
+          );
+        }
+      });
+
+      window.addEventListener("DOMContentLoaded", () => {
+        updateStrategyControls();
+        fetchHealth();
+        fetchRiskAndPaper();
+        runAutoSector("us_core");
+      });
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,694 @@
+"""Unit tests for Quant Workbench core engine (100% stdlib unittest)."""
+
+from __future__ import annotations
+
+import copy
+import io
+import json
+import sys
+import tempfile
+import unittest
+from contextlib import redirect_stdout
+from pathlib import Path
+
+_ROOT = Path(__file__).resolve().parent.parent
+_SRC = _ROOT / "src"
+if str(_SRC) not in sys.path:
+    sys.path.insert(0, str(_SRC))
+if str(_ROOT) not in sys.path:
+    sys.path.insert(0, str(_ROOT))
+
+import cli
+from quant_workbench.advisor import (
+    SECTOR_PRESETS,
+    auto_recommend_for_sector,
+    simulate_tomorrow_crowd,
+)
+from quant_workbench.audit import (
+    compute_alpha_beta,
+    compute_kelly,
+    correlation_matrix,
+    walk_forward_audit,
+)
+from quant_workbench.backtest import (
+    EXECUTION_LAG_DAYS,
+    build_today_action_plan,
+    run_dual_momentum_backtest,
+    run_trend_ma_backtest,
+)
+from quant_workbench.data import (
+    DEFAULT_UNIVERSE,
+    _save_realtime_quote,
+    detect_anomalies,
+    fetch_realtime_quotes,
+    generate_demo_bars,
+    load_bars,
+    load_universe,
+    merge_realtime_bar,
+)
+from quant_workbench.factors import evaluate_comprehensive_impact
+from quant_workbench.paper import PaperLedger
+from quant_workbench.risk import RiskConfig, evaluate_risk_gate
+
+
+class TestDataLayer(unittest.TestCase):
+    def test_demo_bars_deterministic_and_valid(self) -> None:
+        b1 = generate_demo_bars("QQQ", days=300)
+        b2 = generate_demo_bars("QQQ", days=300)
+        self.assertEqual(b1, b2)
+        self.assertEqual(len(b1), 300)
+        self.assertEqual(detect_anomalies(b1), [])
+
+    def test_detect_anomalies_split_and_zero_price(self) -> None:
+        bars = [
+            {"date": "2026-01-02", "open": 100.0, "high": 102.0, "low": 99.0, "close": 100.0, "volume": 1000.0},
+            {"date": "2026-01-03", "open": 50.0, "high": 52.0, "low": 49.0, "close": 50.0, "volume": 2000.0},
+            {"date": "2026-01-04", "open": 0.0, "high": 51.0, "low": 0.0, "close": 50.0, "volume": 500.0},
+        ]
+        anomalies = detect_anomalies(bars)
+        types = [a["type"] for a in anomalies]
+        self.assertIn("possible_unadjusted_split", types)
+        self.assertIn("invalid_price", types)
+
+    def test_load_universe_aligns_dates(self) -> None:
+        univ = load_universe(DEFAULT_UNIVERSE, source="demo")
+        self.assertEqual(set(univ.keys()), set(DEFAULT_UNIVERSE))
+        lengths = {len(v["bars"]) for v in univ.values()}
+        self.assertEqual(len(lengths), 1)
+        dates_qqq = [b["date"] for b in univ["QQQ"]["bars"]]
+        dates_tlt = [b["date"] for b in univ["TLT"]["bars"]]
+        self.assertEqual(dates_qqq, dates_tlt)
+
+
+class TestBacktestEngine(unittest.TestCase):
+    def test_execution_lag_constant(self) -> None:
+        self.assertEqual(EXECUTION_LAG_DAYS, 1)
+
+    def test_zero_lookahead_bias_trend_ma(self) -> None:
+        """Mutating all bars strictly after day T must NOT alter trades or equity up to day T."""
+        bars_orig = generate_demo_bars("QQQ", days=400)
+        bars_mut = copy.deepcopy(bars_orig)
+        cutoff = 250
+        cutoff_date = bars_orig[cutoff]["date"]
+
+        # Corrupt every bar AFTER cutoff with extreme crashes and spikes
+        for i in range(cutoff + 1, len(bars_mut)):
+            mult = 5.0 if i % 2 == 0 else 0.1
+            bars_mut[i]["open"] *= mult
+            bars_mut[i]["high"] *= mult
+            bars_mut[i]["low"] *= mult
+            bars_mut[i]["close"] *= mult
+
+        res_orig = run_trend_ma_backtest(bars_orig, fast_window=15, slow_window=45, allow_inverse=True)
+        res_mut = run_trend_ma_backtest(bars_mut, fast_window=15, slow_window=45, allow_inverse=True)
+
+        self.assertEqual(res_orig["equity_curve"][: cutoff + 1], res_mut["equity_curve"][: cutoff + 1])
+        trades_orig_pre = [t for t in res_orig["trades"] if t["date"] <= cutoff_date]
+        trades_mut_pre = [t for t in res_mut["trades"] if t["date"] <= cutoff_date]
+        self.assertEqual(trades_orig_pre, trades_mut_pre)
+        self.assertGreater(len(trades_orig_pre), 0)
+
+    def test_zero_lookahead_bias_dual_momentum(self) -> None:
+        """Mutating universe bars strictly after day T must NOT alter trades or equity up to day T."""
+        univ_orig = load_universe(["QQQ", "SPY", "GLD", "TLT"], source="demo")
+        univ_mut = copy.deepcopy(univ_orig)
+        cutoff = 300
+        cutoff_date = univ_orig["QQQ"]["bars"][cutoff]["date"]
+
+        for sym in univ_mut:
+            for i in range(cutoff + 1, len(univ_mut[sym]["bars"])):
+                mult = 0.05 if sym == "QQQ" else 8.0
+                univ_mut[sym]["bars"][i]["open"] *= mult
+                univ_mut[sym]["bars"][i]["high"] *= mult
+                univ_mut[sym]["bars"][i]["low"] *= mult
+                univ_mut[sym]["bars"][i]["close"] *= mult
+
+        res_orig = run_dual_momentum_backtest(univ_orig, lookback=40, rebalance_days=15)
+        res_mut = run_dual_momentum_backtest(univ_mut, lookback=40, rebalance_days=15)
+
+        self.assertEqual(res_orig["equity_curve"][: cutoff + 1], res_mut["equity_curve"][: cutoff + 1])
+        trades_orig_pre = [t for t in res_orig["trades"] if t["date"] <= cutoff_date]
+        trades_mut_pre = [t for t in res_mut["trades"] if t["date"] <= cutoff_date]
+        self.assertEqual(trades_orig_pre, trades_mut_pre)
+        self.assertGreater(len(trades_orig_pre), 0)
+
+    def test_min_commission_fee_trap_math(self) -> None:
+        """1000 RMB capital with min_commission=5.0 vs 0.0 must clearly expose fee drag."""
+        bars = generate_demo_bars("QQQ", days=500)
+        res_free = run_trend_ma_backtest(
+            bars, fast_window=10, slow_window=30, initial_capital=1000.0, commission_bps=1.0, min_commission=0.0
+        )
+        res_trap = run_trend_ma_backtest(
+            bars, fast_window=10, slow_window=30, initial_capital=1000.0, commission_bps=1.0, min_commission=5.0
+        )
+
+        self.assertGreater(res_trap["metrics"]["trade_count"], 2)
+        self.assertGreater(res_trap["metrics"]["total_fees"], res_free["metrics"]["total_fees"] * 5.0)
+        self.assertLess(res_trap["equity_curve"][-1]["equity"], res_free["equity_curve"][-1]["equity"])
+        for t in res_trap["trades"]:
+            self.assertGreaterEqual(t["fee"], 5.0)
+
+    def test_stop_loss_triggers_cleanly_and_zero_lookahead_trend_ma(self) -> None:
+        """Hard stop-loss triggers pessimistically at min(open, stop_price) with zero look-ahead."""
+        # Build synthetic uptrend so MA(2) > MA(4)*(1+0.01) triggers BUY, then a sharp -10% drop
+        prices = [100.0, 100.0, 100.0, 105.0, 110.0, 112.0, 112.0, 100.0, 99.0, 98.0]
+        bars = []
+        for idx, p in enumerate(prices):
+            dt = f"2026-01-{idx + 1:02d}"
+            if idx == 7:
+                # Gap down open=101.0 (below 6% stop of ~105.3), low=98.0 -> pessimistic exit at open=101.0
+                bars.append({"date": dt, "open": 101.0, "high": 102.0, "low": 98.0, "close": 100.0, "volume": 1000.0})
+            else:
+                bars.append({"date": dt, "open": p, "high": p * 1.01, "low": p * 0.99, "close": p, "volume": 1000.0})
+
+        res = run_trend_ma_backtest(
+            bars,
+            fast_window=2,
+            slow_window=4,
+            buffer_pct=0.01,
+            initial_capital=1000.0,
+            commission_bps=1.0,
+            slippage_bps=2.0,
+            stop_loss_pct=0.06,
+            symbol="QQQ",
+        )
+        stop_trades = [t for t in res["trades"] if t["reason"] == "硬止损触发"]
+        self.assertGreaterEqual(len(stop_trades), 1)
+        self.assertEqual(stop_trades[0]["action"], "SELL")
+        self.assertEqual(stop_trades[0]["date"], "2026-01-08")
+        # Pessimistic exit at min(open=101.0, stop_price~105.3) * (1 - 0.0002)
+        self.assertLessEqual(stop_trades[0]["price"], 101.0)
+        self.assertGreater(stop_trades[0]["fee"], 0.0)
+
+        # Verify zero look-ahead with stop_loss_pct enabled on full demo bars
+        bars_orig = generate_demo_bars("QQQ", days=350)
+        bars_mut = copy.deepcopy(bars_orig)
+        cutoff = 200
+        cutoff_date = bars_orig[cutoff]["date"]
+        for i in range(cutoff + 1, len(bars_mut)):
+            mult = 0.2 if i % 2 == 0 else 4.0
+            for k in ("open", "high", "low", "close"):
+                bars_mut[i][k] *= mult
+        r1 = run_trend_ma_backtest(bars_orig, fast_window=15, slow_window=45, stop_loss_pct=0.06, allow_inverse=True)
+        r2 = run_trend_ma_backtest(bars_mut, fast_window=15, slow_window=45, stop_loss_pct=0.06, allow_inverse=True)
+        self.assertEqual(r1["equity_curve"][: cutoff + 1], r2["equity_curve"][: cutoff + 1])
+        self.assertEqual(
+            [t for t in r1["trades"] if t["date"] <= cutoff_date],
+            [t for t in r2["trades"] if t["date"] <= cutoff_date],
+        )
+
+    def test_stop_loss_triggers_cleanly_dual_momentum(self) -> None:
+        """Dual momentum backtest enforces hard stop-loss cleanly without look-ahead."""
+        univ_orig = load_universe(["QQQ", "SPY", "GLD", "TLT"], source="demo")
+        res = run_dual_momentum_backtest(univ_orig, lookback=30, rebalance_days=15, stop_loss_pct=0.06)
+        self.assertEqual(res["params"]["stop_loss_pct"], 0.06)
+        stop_trades = [t for t in res["trades"] if t["reason"] == "硬止损触发"]
+        self.assertGreaterEqual(len(stop_trades), 1)
+        for t in stop_trades:
+            self.assertEqual(t["action"], "SELL")
+            self.assertGreater(t["fee"], 0.0)
+
+    def test_build_today_action_plan(self) -> None:
+        """build_today_action_plan returns beginner-friendly plain Chinese plan respecting risk gate."""
+        # Uptrend bars for trend_ma
+        bars = [
+            {
+                "date": f"2026-02-{i + 1:02d}" if i < 28 else f"2026-03-{i - 27:02d}",
+                "open": 100.0 + i * 1.5,
+                "high": 101.0 + i * 1.5,
+                "low": 99.0 + i * 1.5,
+                "close": 100.0 + i * 1.5,
+                "volume": 10000.0,
+            }
+            for i in range(40)
+        ]
+        bt = run_trend_ma_backtest(bars, fast_window=5, slow_window=15, initial_capital=1000.0, stop_loss_pct=0.06, symbol="QQQ")
+        plan_go = build_today_action_plan(
+            bt,
+            bars,
+            capital=1000.0,
+            stop_loss_pct=0.06,
+            risk_gate={"decision": "GO_SMALLER", "allowed_position_pct": 0.25, "kill_switch_active": False},
+            strategy="trend_ma",
+            target_symbol="QQQ",
+        )
+        required_keys = {
+            "as_of_date",
+            "trend_label",
+            "action_label",
+            "target_symbol",
+            "latest_price",
+            "suggested_amount",
+            "suggested_shares",
+            "stop_loss_price",
+            "plain_reason",
+            "disclaimer",
+        }
+        self.assertTrue(required_keys.issubset(plan_go.keys()))
+        self.assertEqual(plan_go["as_of_date"], bars[-1]["date"])
+        self.assertEqual(plan_go["trend_label"], "上升趋势 · 偏多")
+        self.assertEqual(plan_go["action_label"], "做多持有")
+        self.assertEqual(plan_go["target_symbol"], "QQQ")
+        self.assertAlmostEqual(plan_go["suggested_amount"], 250.0, places=2)
+        self.assertGreater(plan_go["suggested_shares"], 0.0)
+        self.assertAlmostEqual(plan_go["stop_loss_price"], round(bars[-1]["close"] * 0.94, 2), places=2)
+        self.assertIn("不构成任何投资建议", plan_go["disclaimer"])
+
+        # Risk gate HALT forces CASH / 0 amount
+        plan_halt = build_today_action_plan(
+            bt,
+            bars,
+            capital=1000.0,
+            stop_loss_pct=0.06,
+            risk_gate={"decision": "HALT", "allowed_position_pct": 0.0, "kill_switch_active": True},
+            strategy="trend_ma",
+            target_symbol="QQQ",
+        )
+        self.assertEqual(plan_halt["action_label"], "空仓观望")
+        self.assertEqual(plan_halt["target_symbol"], "CASH")
+        self.assertEqual(plan_halt["suggested_amount"], 0.0)
+        self.assertIsNone(plan_halt["stop_loss_price"])
+
+        # Dual momentum action plan
+        univ = load_universe(["QQQ", "SPY", "GLD", "TLT"], source="demo")
+        dm_bt = run_dual_momentum_backtest(univ, stop_loss_pct=0.06)
+        dm_plan = build_today_action_plan(
+            dm_bt,
+            univ,
+            capital=1000.0,
+            stop_loss_pct=0.06,
+            risk_gate={"decision": "GO", "allowed_position_pct": 0.25, "kill_switch_active": False},
+            strategy="dual_momentum",
+            target_symbol="QQQ",
+        )
+        self.assertTrue(required_keys.issubset(dm_plan.keys()))
+        self.assertTrue(dm_plan["as_of_date"])
+        self.assertTrue(dm_plan["plain_reason"])
+
+
+class TestAuditModule(unittest.TestCase):
+    def test_compute_alpha_beta_exact_linear(self) -> None:
+        bench = [0.01, -0.02, 0.015, -0.005, 0.02, -0.01, 0.008, -0.012]
+        # strategy = 0.001 + 1.5 * bench
+        strat = [0.001 + 1.5 * b for b in bench]
+        ab = compute_alpha_beta(strat, bench)
+        self.assertAlmostEqual(ab["beta"], 1.5, places=5)
+        self.assertAlmostEqual(ab["alpha_annual"], 0.001 * 252.0, places=4)
+
+    def test_compute_kelly_and_clamping(self) -> None:
+        k = compute_kelly(win_rate=0.6, avg_win=0.02, avg_loss=0.01)
+        # f* = 0.6 - 0.4 / 2.0 = 0.4
+        self.assertAlmostEqual(k["full_kelly"], 0.4, places=5)
+        self.assertAlmostEqual(k["half_kelly"], 0.2, places=5)
+        self.assertAlmostEqual(k["quarter_kelly"], 0.1, places=5)
+
+        k_neg = compute_kelly(win_rate=0.2, avg_win=0.01, avg_loss=0.02)
+        self.assertEqual(k_neg["full_kelly"], 0.0)
+        self.assertEqual(k_neg["quarter_kelly"], 0.0)
+
+    def test_walk_forward_audit_and_bonferroni(self) -> None:
+        bars = generate_demo_bars("QQQ", days=600)
+        wf = walk_forward_audit(bars, strategy="trend_ma", train_ratio=0.7, trials_tested=12)
+        self.assertEqual(wf["train_period"]["bars"], 420)
+        self.assertEqual(wf["test_period"]["bars"], 180)
+        self.assertLess(wf["train_period"]["end"], wf["test_period"]["start"])
+        self.assertIsNotNone(wf["bonferroni_warning"])
+        self.assertTrue(wf["overfit_warning"])  # trials_tested=12 triggers overfit warning
+        self.assertIn("alpha_annual", wf["alpha_beta"])
+        self.assertIn("quarter_kelly", wf["kelly"])
+
+    def test_correlation_matrix_pseudo_diversification_warning(self) -> None:
+        univ = load_universe(["QQQ", "SPY", "GLD", "TLT", "SH"], source="demo")
+        cm = correlation_matrix(univ)
+        self.assertEqual(cm["symbols"], ["QQQ", "SPY", "GLD", "TLT", "SH"])
+        idx = {s: i for i, s in enumerate(cm["symbols"])}
+        corr_qqq_spy = cm["matrix"][idx["QQQ"]][idx["SPY"]]
+        corr_spy_sh = cm["matrix"][idx["SPY"]][idx["SH"]]
+        corr_qqq_tlt = cm["matrix"][idx["QQQ"]][idx["TLT"]]
+
+        self.assertGreaterEqual(corr_qqq_spy, 0.75)
+        self.assertLessEqual(corr_spy_sh, -0.75)
+        self.assertLess(abs(corr_qqq_tlt), 0.75)
+        self.assertTrue(any("伪分散提醒" in w and "QQQ" in w and "SPY" in w for w in cm["warnings"]))
+
+
+class TestRiskGate(unittest.TestCase):
+    def test_risk_gate_kill_drawdown_cooloff_and_clamp(self) -> None:
+        cfg = RiskConfig(
+            max_risk_per_trade_pct=0.01,
+            max_position_pct=0.25,
+            max_drawdown_halt_pct=0.15,
+            cooloff_losses=3,
+            kill_switch_file="KILL",
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            # 1. Clean GO
+            r_go = evaluate_risk_gate(cfg, equity=1000.0, peak_equity=1000.0, proposed_position_pct=0.20, base_dir=tmp)
+            self.assertEqual(r_go["decision"], "GO")
+            self.assertAlmostEqual(r_go["allowed_position_pct"], 0.20)
+
+            # 2. Position clamp -> GO_SMALLER
+            r_small = evaluate_risk_gate(cfg, equity=980.0, peak_equity=1000.0, proposed_position_pct=0.50, base_dir=tmp)
+            self.assertEqual(r_small["decision"], "GO_SMALLER")
+            self.assertAlmostEqual(r_small["allowed_position_pct"], 0.25)
+
+            # 3. 3 consecutive losses -> HALT
+            r_cool = evaluate_risk_gate(
+                cfg, equity=980.0, peak_equity=1000.0, proposed_position_pct=0.10, consecutive_losses=3, base_dir=tmp
+            )
+            self.assertEqual(r_cool["decision"], "HALT")
+            self.assertEqual(r_cool["allowed_position_pct"], 0.0)
+
+            # 4. Drawdown >= 15% -> HALT
+            r_dd = evaluate_risk_gate(cfg, equity=840.0, peak_equity=1000.0, proposed_position_pct=0.10, base_dir=tmp)
+            self.assertEqual(r_dd["decision"], "HALT")
+            self.assertEqual(r_dd["allowed_position_pct"], 0.0)
+
+            # 5. Physical KILL file -> HALT (even with 0 drawdown and 0 losses)
+            (Path(tmp) / "KILL").write_text("STOP", encoding="utf-8")
+            r_kill = evaluate_risk_gate(cfg, equity=1000.0, peak_equity=1000.0, proposed_position_pct=0.10, base_dir=tmp)
+            self.assertEqual(r_kill["decision"], "HALT")
+            self.assertTrue(r_kill["kill_switch_active"])
+            self.assertEqual(r_kill["allowed_position_pct"], 0.0)
+
+
+class TestPaperLedger(unittest.TestCase):
+    def test_sqlite_persistence_roundtrip(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            db_path = str(Path(tmp) / "paper_test.db")
+            ledger1 = PaperLedger(db_path=db_path, initial_capital=1000.0)
+            o1 = ledger1.record_order("QQQ", "BUY", price=100.0, shares=5.0, fee=1.0, note="entry")
+            self.assertAlmostEqual(o1["cash_after"], 499.0)
+
+            o2 = ledger1.record_order("QQQ", "SELL", price=110.0, shares=2.0, fee=1.0, note="trim")
+            self.assertAlmostEqual(o2["cash_after"], 718.0)
+
+            # Reopen fresh instance pointing to the same SQLite DB
+            ledger2 = PaperLedger(db_path=db_path, initial_capital=1000.0)
+            st = ledger2.status()
+            self.assertAlmostEqual(st["cash"], 718.0)
+            self.assertEqual(st["total_orders"], 2)
+            self.assertAlmostEqual(st["total_fees"], 2.0)
+            self.assertIn("QQQ", st["positions"])
+            self.assertAlmostEqual(st["positions"]["QQQ"]["shares"], 3.0)
+
+            hist = ledger2.history(limit=10)
+            self.assertEqual(len(hist), 2)
+            self.assertEqual(hist[0]["side"], "SELL")
+            self.assertEqual(hist[1]["side"], "BUY")
+
+
+class TestAdvisorModule(unittest.TestCase):
+    def _make_bars(self, closes: list[float], volumes: list[float] | None = None) -> list[dict[str, float | str]]:
+        bars = []
+        for idx, c in enumerate(closes):
+            vol = volumes[idx] if volumes is not None else 1_000_000.0
+            bars.append(
+                {
+                    "date": f"2026-01-{idx + 1:02d}" if idx < 31 else f"2026-02-{idx - 30:02d}",
+                    "open": c,
+                    "high": c * 1.01,
+                    "low": c * 0.99,
+                    "close": c,
+                    "volume": vol,
+                }
+            )
+        return bars
+
+    def test_simulate_tomorrow_crowd_states_and_strict_tightening(self) -> None:
+        valid_heats = {"冷清观望", "温和偏暖", "拥挤过热", "恐慌抛售"}
+        expected_groups = ["追涨与趋势资金", "获利盘与止损抛压", "避险与观望资金"]
+
+        # Overheated series: sharp recent surge above MA20
+        hot_closes = [100.0] * 25 + [102.0, 104.5, 107.0, 110.0, 113.5]
+        hot_vols = [1_000_000.0] * 29 + [2_000_000.0]
+        res_hot = simulate_tomorrow_crowd(self._make_bars(hot_closes, hot_vols))
+        self.assertEqual(res_hot["crowd_heat"], "拥挤过热")
+        self.assertGreaterEqual(res_hot["position_multiplier"], 0.5)
+        self.assertLess(res_hot["position_multiplier"], 1.0)
+        self.assertEqual([p["group"] for p in res_hot["participants"]], expected_groups)
+        for k in ("ret_5d", "ret_20d", "ma20_dist", "vol_ratio", "streak"):
+            self.assertIn(k, res_hot["signals"])
+
+        # Panic selloff series: sharp recent drop below MA20
+        panic_closes = [100.0] * 25 + [98.0, 95.5, 93.0, 90.0, 87.0]
+        panic_vols = [1_000_000.0] * 29 + [2_200_000.0]
+        res_panic = simulate_tomorrow_crowd(self._make_bars(panic_closes, panic_vols))
+        self.assertEqual(res_panic["crowd_heat"], "恐慌抛售")
+        self.assertEqual(res_panic["position_multiplier"], 0.5)
+
+        # Gentle warm uptrend series
+        warm_closes = [100.0 + i * 0.12 for i in range(30)]
+        res_warm = simulate_tomorrow_crowd(self._make_bars(warm_closes))
+        self.assertEqual(res_warm["crowd_heat"], "温和偏暖")
+        self.assertGreaterEqual(res_warm["position_multiplier"], 0.5)
+        self.assertLessEqual(res_warm["position_multiplier"], 1.0)
+
+        # Flat/quiet series
+        quiet_closes = [100.0 + (0.1 if i % 2 == 0 else -0.1) for i in range(30)]
+        res_quiet = simulate_tomorrow_crowd(self._make_bars(quiet_closes))
+        self.assertEqual(res_quiet["crowd_heat"], "冷清观望")
+        self.assertGreaterEqual(res_quiet["position_multiplier"], 0.5)
+        self.assertLessEqual(res_quiet["position_multiplier"], 1.0)
+
+        # Deterministic on real demo bars
+        demo = generate_demo_bars("QQQ", days=120)
+        r1 = simulate_tomorrow_crowd(demo)
+        r2 = simulate_tomorrow_crowd(demo)
+        self.assertEqual(r1, r2)
+        self.assertIn(r1["crowd_heat"], valid_heats)
+        self.assertGreaterEqual(r1["position_multiplier"], 0.5)
+        self.assertLessEqual(r1["position_multiplier"], 1.0)
+
+    def test_auto_recommend_for_all_sectors_demo(self) -> None:
+        self.assertEqual(set(SECTOR_PRESETS.keys()), {"us_core", "cn_etf", "us_sector"})
+        with tempfile.TemporaryDirectory() as tmp:
+            db_path = str(Path(tmp) / "adv_test.db")
+            for sector_id in ("us_core", "cn_etf", "us_sector"):
+                rec = auto_recommend_for_sector(
+                    sector_id=sector_id,
+                    capital=1000.0,
+                    min_commission=0.0,
+                    source="demo",
+                    cache_db=db_path,
+                    base_dir=tmp,
+                )
+                self.assertEqual(rec["sector_id"], sector_id)
+                self.assertEqual(len(rec["candidates_summary"]), 3)
+                scores = [c["oos_score"] for c in rec["candidates_summary"]]
+                self.assertEqual(scores, sorted(scores, reverse=True))
+                self.assertTrue(rec["candidates_summary"][0]["selected"])
+
+                fp = rec["final_plan"]
+                self.assertTrue(fp["chosen_strategy_name"])
+                self.assertTrue(fp["why_this_strategy"])
+                self.assertTrue(fp["crowd_adjustment_note"])
+                self.assertIn("不构成任何投资建议", fp["disclaimer"])
+                self.assertLessEqual(fp["effective_position_pct"], fp["base_position_pct"] + 1e-9)
+
+                crowd = rec["crowd_simulation"]
+                self.assertGreaterEqual(crowd["position_multiplier"], 0.5)
+                self.assertLessEqual(crowd["position_multiplier"], 1.0)
+                self.assertEqual(len(crowd["participants"]), 3)
+
+                for key in ("best_backtest", "best_audit", "correlation", "risk", "impact_model", "realtime_quotes"):
+                    self.assertIn(key, rec)
+                self.assertLessEqual(fp["effective_position_pct"], 0.25 + 1e-9)
+                self.assertGreaterEqual(rec["impact_model"]["position_multiplier"], 0.35)
+                self.assertLessEqual(rec["impact_model"]["position_multiplier"], 1.0)
+                self.assertEqual(len(rec["impact_model"]["factors"]), 6)
+
+            # Physical KILL file must force CASH and 0 amount
+            (Path(tmp) / "KILL").write_text("STOP", encoding="utf-8")
+            rec_halt = auto_recommend_for_sector(
+                sector_id="us_core",
+                capital=1000.0,
+                source="demo",
+                cache_db=db_path,
+                base_dir=tmp,
+            )
+            self.assertEqual(rec_halt["risk"]["decision"], "HALT")
+            self.assertEqual(rec_halt["final_plan"]["target_symbol"], "CASH")
+            self.assertEqual(rec_halt["final_plan"]["suggested_amount"], 0.0)
+
+    def test_auto_recommend_unknown_sector_raises(self) -> None:
+        with self.assertRaises(ValueError):
+            auto_recommend_for_sector(sector_id="nonexistent_sector", source="demo")
+
+
+class TestCLISmoke(unittest.TestCase):
+    def test_cli_subcommands_json(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            db_path = str(Path(tmp) / "cli_test.db")
+
+            for argv in (
+                ["backtest", "--strategy", "trend_ma", "--symbol", "QQQ", "--source", "demo", "--db", db_path, "--json"],
+                ["audit", "--strategy", "dual_momentum", "--symbols", "QQQ,SPY,GLD,TLT", "--source", "demo", "--db", db_path, "--json"],
+                ["risk-check", "--equity", "950", "--peak", "1000", "--proposed", "0.30", "--base-dir", tmp, "--json"],
+                ["paper-status", "--db", db_path, "--json"],
+                ["advise", "--sector", "us_core", "--capital", "1000", "--min-fee", "0", "--source", "demo", "--db", db_path, "--base-dir", tmp, "--json"],
+                ["realtime", "--sector", "us_core", "--source", "demo", "--db", db_path, "--json"],
+            ):
+                buf = io.StringIO()
+                with redirect_stdout(buf):
+                    rc = cli.main(argv)
+                self.assertEqual(rc, 0)
+                parsed = json.loads(buf.getvalue())
+                self.assertIsInstance(parsed, dict)
+
+            # Plain-Chinese CLI advise output (non-JSON)
+            buf_txt = io.StringIO()
+            with redirect_stdout(buf_txt):
+                rc_txt = cli.main(
+                    ["advise", "--sector", "cn_etf", "--capital", "1000", "--min-fee", "0", "--source", "demo", "--db", db_path, "--base-dir", tmp]
+                )
+            self.assertEqual(rc_txt, 0)
+            out_txt = buf_txt.getvalue()
+            self.assertIn("自动择优建议", out_txt)
+            self.assertIn("多因子研判", out_txt)
+            self.assertIn("明日市场各方心理推演", out_txt)
+
+
+class TestRealtimeAndFactors(unittest.TestCase):
+    def test_merge_realtime_bar_same_day_next_day_and_immutability(self) -> None:
+        base = [
+            {"date": "2026-12-03", "open": 100.0, "high": 102.0, "low": 99.0, "close": 101.0, "volume": 1000.0},
+            {"date": "2026-12-04", "open": 101.0, "high": 103.0, "low": 100.0, "close": 102.0, "volume": 1200.0},
+        ]
+        snapshot = copy.deepcopy(base)
+
+        # Same-day update with higher price -> high must expand, open preserved
+        same_day_q = {
+            "symbol": "QQQ",
+            "price": 105.0,
+            "open": 101.5,
+            "high": 104.0,
+            "low": 98.5,
+            "volume": 1800.0,
+            "timestamp": "2026-12-04T15:00:00",
+        }
+        updated = merge_realtime_bar(base, same_day_q)
+        self.assertEqual(base, snapshot)  # input not mutated
+        self.assertEqual(len(updated), 2)
+        self.assertEqual(updated[-1]["open"], 101.0)
+        self.assertEqual(updated[-1]["close"], 105.0)
+        self.assertGreaterEqual(updated[-1]["high"], 105.0)
+        self.assertLessEqual(updated[-1]["low"], 98.5)
+        self.assertEqual(detect_anomalies(updated), [])
+
+        # Next-day append
+        next_day_q = {
+            "symbol": "QQQ",
+            "price": 106.5,
+            "open": 105.5,
+            "high": 107.0,
+            "low": 104.5,
+            "volume": 950.0,
+            "timestamp": "2026-12-07T10:30:00",
+        }
+        appended = merge_realtime_bar(base, next_day_q)
+        self.assertEqual(base, snapshot)
+        self.assertEqual(len(appended), 3)
+        self.assertEqual(appended[-1]["date"], "2026-12-07")
+        self.assertEqual(appended[-1]["close"], 106.5)
+        self.assertGreaterEqual(appended[-1]["high"], max(appended[-1]["open"], appended[-1]["close"]))
+        self.assertLessEqual(appended[-1]["low"], min(appended[-1]["open"], appended[-1]["close"]))
+
+        # Stale quote (older date) is ignored
+        stale_q = {"symbol": "QQQ", "price": 99.0, "timestamp": "2026-12-01T15:00:00"}
+        self.assertEqual(merge_realtime_bar(base, stale_q), snapshot)
+
+    def test_fetch_realtime_quotes_demo_and_cache_roundtrip(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            db_path = str(Path(tmp) / "rt_test.db")
+            demo_q = fetch_realtime_quotes(["QQQ", "513100.SS"], cache_db=db_path, source="demo")
+            self.assertEqual(set(demo_q.keys()), {"QQQ", "513100.SS"})
+            for sym, q in demo_q.items():
+                self.assertEqual(q["symbol"], sym)
+                self.assertEqual(q["source"], "demo")
+                self.assertFalse(q["is_realtime"])
+                self.assertGreater(q["price"], 0.0)
+
+            _save_realtime_quote(
+                db_path,
+                {
+                    "symbol": "QQQ",
+                    "name": "Invesco QQQ",
+                    "price": 512.34,
+                    "open": 510.0,
+                    "high": 514.0,
+                    "low": 509.0,
+                    "prev_close": 508.0,
+                    "change_pct": 0.008543,
+                    "volume": 25000000.0,
+                    "timestamp": "2026-12-08T16:00:00",
+                    "source": "yahoo",
+                },
+            )
+            cached_q = fetch_realtime_quotes(["QQQ"], cache_db=db_path, source="cache")
+            self.assertIn("QQQ", cached_q)
+            self.assertAlmostEqual(cached_q["QQQ"]["price"], 512.34, places=2)
+            self.assertFalse(cached_q["QQQ"]["is_realtime"])
+
+    def test_evaluate_comprehensive_impact_bounds_and_uncertainty_tightening(self) -> None:
+        univ = load_universe(["QQQ", "SPY", "GLD", "TLT"], source="demo")
+        univ_bars = {k: v["bars"] for k, v in univ.items()}
+        calm_bars = [
+            {
+                "date": f"2026-09-{(i % 28) + 1:02d}",
+                "open": 100.0 + i * 0.25,
+                "high": 100.3 + i * 0.25,
+                "low": 99.8 + i * 0.25,
+                "close": 100.2 + i * 0.25,
+                "volume": 1_000_000.0,
+            }
+            for i in range(70)
+        ]
+        res_calm = evaluate_comprehensive_impact(calm_bars, universe_bars=univ_bars)
+        self.assertGreaterEqual(res_calm["composite_score"], -1.0)
+        self.assertLessEqual(res_calm["composite_score"], 1.0)
+        self.assertGreaterEqual(res_calm["uncertainty"], 0.0)
+        self.assertLessEqual(res_calm["uncertainty"], 1.0)
+        self.assertGreaterEqual(res_calm["position_multiplier"], 0.35)
+        self.assertLessEqual(res_calm["position_multiplier"], 1.0)
+        self.assertEqual(len(res_calm["factors"]), 6)
+        expected_ids = {
+            "trend_momentum",
+            "volatility_uncertainty",
+            "volume_flow",
+            "mean_reversion_crowding",
+            "cross_asset_macro",
+            "realtime_pulse",
+        }
+        self.assertEqual({f["id"] for f in res_calm["factors"]}, expected_ids)
+        for fac in res_calm["factors"]:
+            self.assertGreaterEqual(fac["score"], -1.0)
+            self.assertLessEqual(fac["score"], 1.0)
+            self.assertIn(fac["impact_label"], {"正面支撑", "中性观望", "负面拖累"})
+            self.assertTrue(fac["plain_reason"])
+
+        # High-volatility & conflicting drop should increase uncertainty and tighten multiplier
+        volatile_bars = []
+        price = 120.0
+        for i in range(70):
+            swing = 0.045 if i % 2 == 0 else -0.055
+            prev_p = price
+            price = max(20.0, price * (1.0 + swing))
+            volatile_bars.append(
+                {
+                    "date": f"2026-09-{(i % 28) + 1:02d}",
+                    "open": round(prev_p * 1.01, 4),
+                    "high": round(max(prev_p, price) * 1.03, 4),
+                    "low": round(min(prev_p, price) * 0.96, 4),
+                    "close": round(price, 4),
+                    "volume": 2_500_000.0 if i > 60 else 1_000_000.0,
+                }
+            )
+        res_vol = evaluate_comprehensive_impact(volatile_bars, universe_bars=univ_bars)
+        self.assertGreater(res_vol["uncertainty"], res_calm["uncertainty"])
+        self.assertLess(res_vol["position_multiplier"], res_calm["position_multiplier"])
+        self.assertGreaterEqual(res_vol["position_multiplier"], 0.35)
+
+
+if __name__ == "__main__":
+    unittest.main()

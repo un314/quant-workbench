@@ -1,0 +1,381 @@
+"""Command-line interface for Quant Workbench (100% pure Python stdlib)."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+from typing import Any
+
+# Ensure src/ is importable when invoked directly via `py cli.py ...`
+_ROOT = Path(__file__).resolve().parent
+_SRC = _ROOT / "src"
+if str(_SRC) not in sys.path:
+    sys.path.insert(0, str(_SRC))
+
+from quant_workbench.advisor import SECTOR_PRESETS, auto_recommend_for_sector
+from quant_workbench.audit import correlation_matrix, walk_forward_audit
+from quant_workbench.backtest import run_dual_momentum_backtest, run_trend_ma_backtest
+from quant_workbench.data import DEFAULT_UNIVERSE, fetch_realtime_quotes, load_bars, load_universe
+from quant_workbench.paper import PaperLedger
+from quant_workbench.risk import RiskConfig, evaluate_risk_gate
+
+
+def _parse_symbols(raw: str) -> list[str]:
+    return [s.strip().upper() for s in raw.split(",") if s.strip()]
+
+
+def _cmd_backtest(args: argparse.Namespace) -> int:
+    if args.strategy == "trend_ma":
+        loaded = load_bars(args.symbol, source=args.source, cache_db=args.db)
+        result = run_trend_ma_backtest(
+            loaded["bars"],
+            fast_window=args.fast,
+            slow_window=args.slow,
+            buffer_pct=args.buffer,
+            initial_capital=args.capital,
+            commission_bps=args.commission_bps,
+            min_commission=args.min_fee,
+            slippage_bps=args.slippage_bps,
+            allow_inverse=args.inverse,
+            symbol=loaded["symbol"],
+        )
+        output: dict[str, Any] = {
+            "data_source": loaded["source"],
+            "anomalies": loaded["anomalies"],
+            "result": result,
+        }
+    else:
+        symbols = _parse_symbols(args.symbols)
+        univ = load_universe(symbols, source=args.source, cache_db=args.db)
+        result = run_dual_momentum_backtest(
+            univ,
+            defensive_symbol=args.defensive,
+            lookback=args.lookback,
+            rebalance_days=args.rebalance,
+            buffer_pct=args.buffer,
+            initial_capital=args.capital,
+            commission_bps=args.commission_bps,
+            min_commission=args.min_fee,
+            slippage_bps=args.slippage_bps,
+        )
+        output = {
+            "data_sources": {k: v["source"] for k, v in univ.items()},
+            "anomalies": {k: v["anomalies"] for k, v in univ.items() if v["anomalies"]},
+            "result": result,
+        }
+
+    if args.json:
+        print(json.dumps(output, ensure_ascii=False, indent=2))
+        return 0
+
+    m = result["metrics"]
+    print(f"=== Backtest: {result['strategy']} ===")
+    print(f"Total Return    : {m['total_return'] * 100:+.2f}%  (Benchmark: {m['benchmark_return'] * 100:+.2f}%)")
+    print(f"CAGR            : {m['cagr'] * 100:+.2f}%")
+    print(f"Max Drawdown    : {m['max_drawdown'] * 100:.2f}%")
+    print(f"Sharpe Ratio    : {m['sharpe']:.2f}")
+    print(f"Win Rate        : {m['win_rate'] * 100:.1f}%  | Profit Factor: {m['profit_factor']:.2f}")
+    print(f"Trades / Fees   : {m['trade_count']} trades | Total Fees: {m['total_fees']:.2f}")
+    return 0
+
+
+def _cmd_audit(args: argparse.Namespace) -> int:
+    symbols = _parse_symbols(args.symbols)
+    univ = load_universe(symbols, source=args.source, cache_db=args.db)
+    corr = correlation_matrix(univ)
+
+    if args.strategy == "trend_ma":
+        loaded = load_bars(args.symbol, source=args.source, cache_db=args.db)
+        wf = walk_forward_audit(
+            loaded["bars"],
+            strategy="trend_ma",
+            train_ratio=args.train_ratio,
+            trials_tested=args.trials,
+            initial_capital=args.capital,
+            min_commission=args.min_fee,
+            allow_inverse=args.inverse,
+            symbol=loaded["symbol"],
+        )
+    else:
+        wf = walk_forward_audit(
+            univ,
+            strategy="dual_momentum",
+            train_ratio=args.train_ratio,
+            trials_tested=args.trials,
+            initial_capital=args.capital,
+            min_commission=args.min_fee,
+            defensive_symbol=args.defensive,
+        )
+
+    payload = {"walk_forward": wf, "correlation": corr}
+    if args.json:
+        print(json.dumps(payload, ensure_ascii=False, indent=2))
+        return 0
+
+    tr_m = wf["train"]["metrics"]
+    te_m = wf["test"]["metrics"]
+    ab = wf["alpha_beta"]
+    k = wf["kelly"]
+    print(f"=== Anti-Overfitting Audit: {wf['strategy']} ===")
+    print(f"Train ({wf['train_period']['start']} ~ {wf['train_period']['end']}): "
+          f"Ret={tr_m['total_return']*100:+.2f}%, Sharpe={tr_m['sharpe']:.2f}, MaxDD={tr_m['max_drawdown']*100:.2f}%")
+    print(f"Test  ({wf['test_period']['start']} ~ {wf['test_period']['end']}): "
+          f"Ret={te_m['total_return']*100:+.2f}%, Sharpe={te_m['sharpe']:.2f}, MaxDD={te_m['max_drawdown']*100:.2f}%")
+    print(f"OOS Alpha/Beta  : Alpha(ann)={ab['alpha_annual']*100:+.2f}%, Beta={ab['beta']:.2f}")
+    print(f"Kelly Sizing    : Full={k['full_kelly']*100:.1f}%, Half={k['half_kelly']*100:.1f}%, Quarter={k['quarter_kelly']*100:.1f}%")
+    if wf["bonferroni_warning"]:
+        print(f"[Bonferroni] {wf['bonferroni_warning']}")
+    if wf["overfit_warning"]:
+        for r in wf["overfit_reasons"]:
+            print(f"[OVERFIT WARNING] {r}")
+    print("\n=== Correlation Matrix ===")
+    print("Symbols:", ", ".join(corr["symbols"]))
+    for sym, row in zip(corr["symbols"], corr["matrix"]):
+        print(f"  {sym:<10} " + " ".join(f"{v:+.2f}" for v in row))
+    for w in corr["warnings"]:
+        print(f"[CORR WARNING] {w}")
+    return 0
+
+
+def _cmd_risk_check(args: argparse.Namespace) -> int:
+    cfg = RiskConfig(
+        max_position_pct=args.max_pos,
+        max_drawdown_halt_pct=args.max_dd,
+        cooloff_losses=args.cooloff,
+        kill_switch_file=args.kill_file,
+    )
+    res = evaluate_risk_gate(
+        cfg,
+        equity=args.equity,
+        peak_equity=args.peak,
+        proposed_position_pct=args.proposed,
+        consecutive_losses=args.losses,
+        base_dir=args.base_dir,
+    )
+    if args.json:
+        print(json.dumps(res, ensure_ascii=False, indent=2))
+        return 0
+    print(f"=== Risk Gate: {res['decision']} ===")
+    print(f"Proposed: {res['proposed_position_pct']*100:.1f}% -> Allowed: {res['allowed_position_pct']*100:.1f}%")
+    print(f"Drawdown: {res['drawdown_pct']*100:.2f}% | Consecutive Losses: {res['consecutive_losses']} | Kill Switch: {res['kill_switch_active']}")
+    for r in res["reasons"]:
+        print(f"  - {r}")
+    return 0
+
+
+def _cmd_paper_status(args: argparse.Namespace) -> int:
+    ledger = PaperLedger(db_path=args.db, initial_capital=args.capital)
+    status = ledger.status()
+    orders = ledger.history(limit=args.limit)
+    payload = {"status": status, "orders": orders}
+    if args.json:
+        print(json.dumps(payload, ensure_ascii=False, indent=2))
+        return 0
+    print("=== Paper Ledger Status ===")
+    print(f"Initial Capital : {status['initial_capital']:.2f}")
+    print(f"Cash            : {status['cash']:.2f}")
+    print(f"Equity Estimate : {status['equity_estimate']:.2f}")
+    print(f"Orders / Fees   : {status['total_orders']} orders | Fees: {status['total_fees']:.2f}")
+    if status["positions"]:
+        print("Positions:")
+        for sym, pos in status["positions"].items():
+            print(f"  {sym}: {pos['shares']} shares @ avg {pos['avg_cost']:.4f}")
+    return 0
+
+
+def _cmd_advise(args: argparse.Namespace) -> int:
+    result = auto_recommend_for_sector(
+        sector_id=args.sector,
+        capital=args.capital,
+        min_commission=args.min_fee,
+        source=args.source,
+        cache_db=args.db,
+        base_dir=args.base_dir,
+    )
+    if args.json:
+        print(json.dumps(result, ensure_ascii=False, indent=2))
+        return 0
+
+    fp = result["final_plan"]
+    crowd = result["crowd_simulation"]
+    print(f"=== 自动择优建议：{fp['sector_name']} ({result['source']}) ===")
+    print(f"数据截止   : {fp['as_of_date']}")
+    print(f"胜出方案   : {fp['chosen_strategy_name']}")
+    print(f"当前走势   : {fp['trend_label']}")
+    print(f"明日建议   : {fp['action_label']} · {fp['target_symbol']} (最新价 {fp['latest_price']})")
+    print(f"参考金额   : {fp['suggested_amount']:.2f} (约 {fp['suggested_shares']:.2f} 份/股)")
+    sl_str = f"{fp['stop_loss_price']}" if fp["stop_loss_price"] is not None else "无需设置"
+    print(f"硬止损价   : {sl_str}")
+    print(f"明日情绪   : {crowd['crowd_heat']} (仓位系数 {int(round(crowd['position_multiplier'] * 100))}%)")
+    impact = result.get("impact_model")
+    if impact:
+        print(
+            f"多因子研判 : {impact['regime_label']} "
+            f"(综合分 {impact['composite_score']:+.2f} | 不确定性 {impact['uncertainty'] * 100:.0f}% | "
+            f"仓位系数 {int(round(impact['position_multiplier'] * 100))}%)"
+        )
+    print(f"择优原因   : {fp['why_this_strategy']}")
+    print(f"情绪微调   : {fp['crowd_adjustment_note']}")
+    if impact:
+        print(f"因子结论   : {impact['summary_plain']}")
+        print("\n--- 六因子综合评估明细 ---")
+        for fac in impact["factors"]:
+            print(
+                f"  [{fac['impact_label']}] {fac['name']} "
+                f"(得分 {fac['score']:+.2f}, 权重 {fac['weight']:.0%}): {fac['plain_reason']}"
+            )
+    print("\n--- 明日市场各方心理推演 ---")
+    for part in crowd["participants"]:
+        print(f"  [{part['group']}] {part['stance']}：{part['likely_move']}")
+    print(f"\n提示：{fp['disclaimer']}")
+    return 0
+
+
+def _cmd_realtime(args: argparse.Namespace) -> int:
+    if args.symbols:
+        symbols = _parse_symbols(args.symbols)
+    elif args.sector:
+        symbols = list(SECTOR_PRESETS[args.sector]["symbols"])
+    else:
+        symbols = list(DEFAULT_UNIVERSE)
+
+    quotes = fetch_realtime_quotes(symbols, cache_db=args.db, source=args.source)
+    payload = {
+        "sector": args.sector,
+        "source": args.source,
+        "quotes": quotes,
+    }
+    if args.json:
+        print(json.dumps(payload, ensure_ascii=False, indent=2))
+        return 0
+
+    print(f"=== Realtime Quotes ({args.source}) ===")
+    for sym in symbols:
+        q = quotes.get(sym)
+        if not q:
+            print(f"  {sym:<10} N/A")
+            continue
+        rt_tag = "LIVE" if q.get("is_realtime") else q.get("source", "cache").upper()
+        print(
+            f"  {sym:<10} {q['price']:>9.4f} ({q['change_pct'] * 100:+6.2f}%) "
+            f"[{rt_tag}] @ {q['timestamp']}"
+        )
+    return 0
+
+
+def _cmd_serve(args: argparse.Namespace) -> int:
+    from quant_workbench.server import run_server
+
+    run_server(host=args.host, port=args.port, db_path=args.db)
+    return 0
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="quant-workbench",
+        description="Personal Quantitative Trend Research System (100% Python stdlib)",
+    )
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    # backtest
+    p_bt = sub.add_parser("backtest", help="Run zero-look-ahead strategy backtest")
+    p_bt.add_argument("--strategy", choices=["trend_ma", "dual_momentum"], default="trend_ma")
+    p_bt.add_argument("--symbol", default="QQQ")
+    p_bt.add_argument("--symbols", default=",".join(DEFAULT_UNIVERSE))
+    p_bt.add_argument("--defensive", default="TLT")
+    p_bt.add_argument("--fast", type=int, default=20)
+    p_bt.add_argument("--slow", type=int, default=60)
+    p_bt.add_argument("--lookback", type=int, default=60)
+    p_bt.add_argument("--rebalance", type=int, default=20)
+    p_bt.add_argument("--buffer", type=float, default=0.01)
+    p_bt.add_argument("--capital", type=float, default=1000.0)
+    p_bt.add_argument("--commission-bps", type=float, default=1.0)
+    p_bt.add_argument("--min-fee", type=float, default=0.0)
+    p_bt.add_argument("--slippage-bps", type=float, default=2.0)
+    p_bt.add_argument("--source", choices=["demo", "auto", "cache", "yahoo"], default="auto")
+    p_bt.add_argument("--inverse", action="store_true")
+    p_bt.add_argument("--db", default="data/quant.db")
+    p_bt.add_argument("--json", action="store_true")
+    p_bt.set_defaults(func=_cmd_backtest)
+
+    # audit
+    p_au = sub.add_parser("audit", help="Run walk-forward & correlation anti-overfitting audit")
+    p_au.add_argument("--strategy", choices=["trend_ma", "dual_momentum"], default="trend_ma")
+    p_au.add_argument("--symbol", default="QQQ")
+    p_au.add_argument("--symbols", default=",".join(DEFAULT_UNIVERSE))
+    p_au.add_argument("--defensive", default="TLT")
+    p_au.add_argument("--train-ratio", type=float, default=0.7)
+    p_au.add_argument("--trials", type=int, default=1)
+    p_au.add_argument("--capital", type=float, default=1000.0)
+    p_au.add_argument("--min-fee", type=float, default=0.0)
+    p_au.add_argument("--source", choices=["demo", "auto", "cache", "yahoo"], default="auto")
+    p_au.add_argument("--inverse", action="store_true")
+    p_au.add_argument("--db", default="data/quant.db")
+    p_au.add_argument("--json", action="store_true")
+    p_au.set_defaults(func=_cmd_audit)
+
+    # risk-check
+    p_rk = sub.add_parser("risk-check", help="Evaluate hard-coded risk gate and kill switch")
+    p_rk.add_argument("--equity", type=float, required=True)
+    p_rk.add_argument("--peak", type=float, required=True)
+    p_rk.add_argument("--proposed", type=float, required=True)
+    p_rk.add_argument("--losses", type=int, default=0)
+    p_rk.add_argument("--max-pos", type=float, default=0.25)
+    p_rk.add_argument("--max-dd", type=float, default=0.15)
+    p_rk.add_argument("--cooloff", type=int, default=3)
+    p_rk.add_argument("--kill-file", default="KILL")
+    p_rk.add_argument("--base-dir", default=".")
+    p_rk.add_argument("--json", action="store_true")
+    p_rk.set_defaults(func=_cmd_risk_check)
+
+    # paper-status
+    p_ps = sub.add_parser("paper-status", help="Inspect SQLite paper trading ledger")
+    p_ps.add_argument("--db", default="data/quant.db")
+    p_ps.add_argument("--capital", type=float, default=1000.0)
+    p_ps.add_argument("--limit", type=int, default=20)
+    p_ps.add_argument("--json", action="store_true")
+    p_ps.set_defaults(func=_cmd_paper_status)
+
+    # advise
+    p_ad = sub.add_parser(
+        "advise",
+        help="Auto-select best OOS strategy for a sector and simulate tomorrow's crowd",
+    )
+    p_ad.add_argument("--sector", choices=list(SECTOR_PRESETS.keys()), default="us_core")
+    p_ad.add_argument("--capital", type=float, default=1000.0)
+    p_ad.add_argument("--min-fee", type=float, default=0.0)
+    p_ad.add_argument("--source", choices=["auto", "demo", "cache", "yahoo"], default="auto")
+    p_ad.add_argument("--db", default="data/quant.db")
+    p_ad.add_argument("--base-dir", default=".")
+    p_ad.add_argument("--json", action="store_true")
+    p_ad.set_defaults(func=_cmd_advise)
+
+    # realtime
+    p_rt = sub.add_parser("realtime", help="Fetch real-time or cached/demo quotes")
+    p_rt.add_argument("--sector", choices=list(SECTOR_PRESETS.keys()), default=None)
+    p_rt.add_argument("--symbols", default=None)
+    p_rt.add_argument("--source", choices=["auto", "demo", "cache", "live", "yahoo"], default="auto")
+    p_rt.add_argument("--db", default="data/quant.db")
+    p_rt.add_argument("--json", action="store_true")
+    p_rt.set_defaults(func=_cmd_realtime)
+
+    # serve
+    p_sv = sub.add_parser("serve", help="Launch local HTTP dashboard server")
+    p_sv.add_argument("--host", default="127.0.0.1")
+    p_sv.add_argument("--port", type=int, default=8765)
+    p_sv.add_argument("--db", default="data/quant.db")
+    p_sv.set_defaults(func=_cmd_serve)
+
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    return int(args.func(args))
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -1,0 +1,32 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+dist/
+build/
+.venv/
+venv/
+.pytest_cache/
+
+# Logs & scratch
+*.log
+tmp/
+
+# Local data & SQLite cache
+data/*.db
+data/*.db-wal
+data/*.db-shm
+*.sqlite3
+
+# Runtime kill switch & local secrets
+KILL
+.env
+.env.*
+*.local.json
+
+# OS / IDE
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
