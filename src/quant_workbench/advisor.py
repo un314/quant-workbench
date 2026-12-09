@@ -12,9 +12,10 @@ from .backtest import (
     run_dual_momentum_backtest,
     run_trend_ma_backtest,
 )
-from .data import Bar, fetch_realtime_quotes, load_universe
+from .data import Bar, fetch_realtime_quotes, load_macro_context, load_universe
 from .factors import evaluate_comprehensive_impact
 from .risk import RiskConfig, evaluate_risk_gate
+from .sandbox import simulate_capital_game
 
 SECTOR_PRESETS: dict[str, dict[str, Any]] = {
     "us_core": {
@@ -421,6 +422,44 @@ def _normalize_risk(risk_result: dict[str, Any], config: RiskConfig) -> dict[str
     }
 
 
+def _build_macro_snapshot(macro_bars: dict[str, list[Bar]]) -> dict[str, dict[str, Any]]:
+    snapshot: dict[str, dict[str, Any]] = {}
+    for sym, series in macro_bars.items():
+        if not series:
+            continue
+        closes = [float(b["close"]) for b in series if float(b.get("close") or 0.0) > 0.0]
+        if not closes:
+            continue
+        idx5 = max(0, len(closes) - 1 - min(5, len(closes) - 1))
+        idx20 = max(0, len(closes) - 1 - min(20, len(closes) - 1))
+        r5 = (closes[-1] / closes[idx5] - 1.0) if closes[idx5] > 0.0 else 0.0
+        r20 = (closes[-1] / closes[idx20] - 1.0) if closes[idx20] > 0.0 else 0.0
+        snapshot[sym] = {
+            "date": str(series[-1].get("date", "")),
+            "close": round(closes[-1], 4),
+            "ret_5d": round(r5, 4),
+            "ret_20d": round(r20, 4),
+        }
+    return snapshot
+
+
+def _resolve_action_direction(
+    *,
+    chosen_sym: str,
+    action_label: str,
+    defensive_symbol: str,
+    effective_pct: float,
+    risk_allowed: bool,
+) -> str:
+    if not risk_allowed or chosen_sym == "CASH" or effective_pct <= 0.0:
+        return "空仓观望"
+    if "反向" in action_label or chosen_sym == "SH":
+        return "1倍反向防守"
+    if chosen_sym == defensive_symbol or chosen_sym in {"TLT", "GLD", "511010.SS", "518880.SS"}:
+        return "防御配置"
+    return "做多"
+
+
 def auto_recommend_for_sector(
     sector_id: str = "us_core",
     *,
@@ -430,6 +469,7 @@ def auto_recommend_for_sector(
     cache_db: str = "data/quant.db",
     base_dir: str = ".",
     include_realtime: bool = True,
+    external_events: list[str] | tuple[str, ...] | None = None,
 ) -> dict[str, Any]:
     """Auto-test 3 candidate strategies on a sector, pick the most OOS-stable winner,
     run tomorrow crowd simulation, enforce hard risk gate + crowd/impact tightening, and
@@ -457,6 +497,12 @@ def auto_recommend_for_sector(
         cache_db=cache_db,
         include_realtime=use_rt,
     )
+    macro_bars = load_macro_context(
+        source=source,
+        cache_db=cache_db,
+        include_realtime=use_rt,
+    )
+    macro_snapshot = _build_macro_snapshot(macro_bars)
     realtime_quotes = fetch_realtime_quotes(symbols, cache_db=cache_db, source=rt_source)
     universe_bars: dict[str, list[Bar]] = {
         sym: payload.get("bars", []) for sym, payload in universe_payloads.items()
@@ -606,7 +652,7 @@ def auto_recommend_for_sector(
         target_symbol=primary,
     )
 
-    # Run tomorrow crowd simulation and multi-factor comprehensive impact model
+    # Run tomorrow crowd simulation, 24-factor polyhedron impact model, and 5-party capital game sandbox
     chosen_sym = str(base_plan.get("target_symbol", "CASH")).upper()
     crowd_symbol = chosen_sym if chosen_sym in universe_bars and universe_bars[chosen_sym] else primary
     crowd_bars = universe_bars.get(crowd_symbol, primary_bars)
@@ -615,17 +661,29 @@ def auto_recommend_for_sector(
         crowd_bars,
         universe_bars=universe_bars,
         realtime_quote=realtime_quotes.get(crowd_symbol),
+        macro_bars=macro_bars,
+        external_events=external_events,
+        sector_id=sid,
+    )
+    capital_sandbox = simulate_capital_game(
+        crowd_bars,
+        impact_model,
+        sector_id=sid,
+        realtime_quote=realtime_quotes.get(crowd_symbol),
+        universe_bars=universe_bars,
     )
 
-    # Strictly tighten position using crowd & impact multipliers (never loosens!)
+    # Strictly tighten position across risk_gate, crowd, impact_model, and capital_sandbox (never loosens!)
     risk_allowed_pct = float(risk_norm.get("allowed_position_pct", 0.0))
     crowd_mult = float(crowd["position_multiplier"])
     impact_mult = float(impact_model["position_multiplier"])
+    sandbox_mult = float(capital_sandbox["position_multiplier"])
     effective_pct = round(
         min(
             risk_allowed_pct,
             risk_allowed_pct * crowd_mult,
             risk_allowed_pct * impact_mult,
+            risk_allowed_pct * sandbox_mult,
         ),
         6,
     )
@@ -639,6 +697,25 @@ def auto_recommend_for_sector(
     else:
         suggested_amount = round(cap * effective_pct, 2)
         suggested_shares = round(suggested_amount / latest_price, 2) if latest_price > 0.0 else 0.0
+
+    action_direction = _resolve_action_direction(
+        chosen_sym=chosen_sym,
+        action_label=str(base_plan.get("action_label", "空仓观望")),
+        defensive_symbol=defensive,
+        effective_pct=effective_pct,
+        risk_allowed=bool(risk_norm.get("allowed", True)),
+    )
+    sl_price = base_plan.get("stop_loss_price")
+    if action_direction == "空仓观望":
+        invalidation_condition = (
+            "若后续行情重新站稳20日/60日均线之上、五维综合得分转正且硬风控门禁解除，则空仓观望结论失效，可重新评估分批介入。"
+        )
+    else:
+        sl_clause = f"价格跌破硬止损价 {sl_price}（-{stop_loss_pct * 100:.0f}%）" if sl_price is not None else "组合回撤逼近风控红线"
+        invalidation_condition = (
+            f"出现以下任一情形本结论立即失效并执行防守：{sl_clause}；"
+            f"或24因子状态切换为「恐慌承压」；或五方博弈升级为「高位派发陷阱」且出现放量破位；或触发本地 KILL 急停文件。"
+        )
 
     # Plain-Chinese explanation of why this strategy beat the other 2
     best_te = best_au["test"]["metrics"]
@@ -691,6 +768,7 @@ def auto_recommend_for_sector(
         "chosen_strategy_key": best["strategy"],
         "trend_label": base_plan.get("trend_label", "下跌或震荡 · 防守"),
         "action_label": base_plan.get("action_label", "空仓观望"),
+        "action_direction": action_direction,
         "target_symbol": chosen_sym,
         "latest_price": latest_price,
         "suggested_amount": suggested_amount,
@@ -698,18 +776,69 @@ def auto_recommend_for_sector(
         "base_position_pct": round(risk_allowed_pct, 4),
         "crowd_multiplier": crowd_mult,
         "impact_multiplier": impact_mult,
+        "sandbox_multiplier": sandbox_mult,
+        "position_pct": round(effective_pct, 4),
         "effective_position_pct": round(effective_pct, 4),
-        "stop_loss_price": base_plan.get("stop_loss_price"),
+        "stop_loss_price": sl_price,
         "stop_loss_pct": stop_loss_pct,
+        "invalidation_condition": invalidation_condition,
         "why_this_strategy": why_this_strategy,
         "crowd_adjustment_note": crowd_adjustment_note,
         "signal_reason": base_plan.get("plain_reason", ""),
         "plain_reason": (
             f"{base_plan.get('plain_reason', '')} {why_this_strategy} "
-            f"{crowd_adjustment_note} {impact_model['summary_plain']}"
+            f"{crowd_adjustment_note} {impact_model['summary_plain']} "
+            f"{capital_sandbox['equilibrium_summary']}"
         ).strip(),
         "disclaimer": _GENTLE_DISCLAIMER,
     }
+
+    # Build 4-stage rational decision chain
+    rt_live_count = sum(1 for q in realtime_quotes.values() if q.get("is_realtime"))
+    vix_snap = macro_snapshot.get("^VIX")
+    vix_desc = f"VIX报 {vix_snap['close']:.1f}（5日 {vix_snap['ret_5d'] * 100:+.1f}%）" if vix_snap else "VIX暂缺"
+    events_list = [str(e).strip().lower() for e in (external_events or []) if str(e).strip()]
+    decision_chain = [
+        {
+            "step": 1,
+            "stage": "实时与宏观数据",
+            "title": "1. 实时与宏观数据",
+            "summary": (
+                f"已加载「{preset['name']}」{len(symbols)} 只标的（数据源：{resolved_source}，实时行情 {rt_live_count} 只），"
+                f"同步接入 {len(macro_snapshot)} 项全球宏观晴雨表（{vix_desc}）"
+                + (f"，叠加外生事件：{', '.join(events_list)}。" if events_list else "。")
+            ),
+        },
+        {
+            "step": 2,
+            "stage": "24因子多面体研判",
+            "title": "2. 24因子多面体研判",
+            "summary": (
+                f"{impact_model['summary_plain']} "
+                f"{impact_model['historical_analogue']['summary_plain']}"
+            ),
+        },
+        {
+            "step": 3,
+            "stage": "五方逐利资本博弈",
+            "title": "3. 五方逐利资本博弈",
+            "summary": (
+                f"博弈均衡判定为「{capital_sandbox['overall_mood']}」（博弈仓位系数 {int(round(sandbox_mult * 100))}%）。"
+                + (f" {capital_sandbox['trap_warning']}" if capital_sandbox["trap_warning"] else "")
+                + f" {capital_sandbox['equilibrium_summary']}"
+            ),
+        },
+        {
+            "step": 4,
+            "stage": "最终策略与失效边界",
+            "title": "4. 最终策略与失效边界",
+            "summary": (
+                f"最终执行方向「{action_direction}」· 标的 {chosen_sym}，参考仓位 {effective_pct * 100:.1f}% "
+                f"（金额 {suggested_amount:.2f} / 约 {suggested_shares:.2f} 份），"
+                f"硬止损价 {sl_price if sl_price is not None else '无需设置'}。{invalidation_condition}"
+            ),
+        },
+    ]
 
     candidates_summary = []
     for rank_idx, c in enumerate(ranked, start=1):
@@ -755,11 +884,15 @@ def auto_recommend_for_sector(
             "min_fee": min_fee,
             "stop_loss": stop_loss_pct,
             "source": source,
+            "external_events": events_list,
         },
         "bars": crowd_bars,
         "anomalies": primary_anomalies,
         "final_plan": final_plan,
         "crowd_simulation": crowd,
+        "capital_sandbox": capital_sandbox,
+        "macro_snapshot": macro_snapshot,
+        "decision_chain": decision_chain,
         "impact_model": impact_model,
         "realtime_quotes": realtime_quotes,
         "candidates_summary": candidates_summary,

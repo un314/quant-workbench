@@ -27,6 +27,16 @@ EXTENDED_UNIVERSE: list[str] = [
     "518880.SS",
     "511010.SS",
 ]
+MACRO_BAROMETER_SYMBOLS: list[str] = [
+    "^VIX",
+    "TLT",
+    "GLD",
+    "UUP",
+    "SMH",
+    "XLE",
+    "SPY",
+    "QQQ",
+]
 
 _USER_AGENT = (
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
@@ -44,6 +54,10 @@ _DEMO_PROFILES: dict[str, tuple[float, float, float, float, float, float]] = {
     "513100.SS": (1.15, 0.13, 0.0140, 0.85, -0.08, 95_000_000.0),
     "518880.SS": (4.60, 0.07, 0.0088, 0.06, 0.22, 35_000_000.0),
     "511010.SS": (125.0, 0.03, 0.0040, -0.20, 0.80, 12_000_000.0),
+    "^VIX": (18.5, 0.00, 0.0520, -0.78, 0.10, 0.0),
+    "UUP": (28.0, 0.015, 0.0048, -0.25, -0.45, 2_200_000.0),
+    "SMH": (210.0, 0.18, 0.0195, 0.85, -0.12, 9_500_000.0),
+    "XLE": (88.0, 0.06, 0.0145, 0.52, -0.15, 16_000_000.0),
 }
 
 
@@ -464,6 +478,8 @@ def fetch_realtime_quote(symbol: str, timeout: int = 5) -> dict[str, Any] | None
     sym = symbol.strip().upper()
     if not sym:
         return None
+    if sym.startswith("^"):
+        return _fetch_yahoo_realtime_quote(sym, timeout=timeout)
     if sym.endswith(".SS") or sym.endswith(".SZ"):
         return (
             _fetch_tencent_quote(sym, timeout=timeout)
@@ -830,15 +846,25 @@ def generate_demo_bars(symbol: str, days: int = 750) -> list[Bar]:
 
     bars: list[Bar] = []
     prev_close = start_price
+    is_vix = sym == "^VIX"
     for i in range(n_days):
         z_idio = rng_id.gauss(0.0, 1.0)
         shock = eq_beta * eq_z[i] + rates_beta * rt_z[i] + idio_weight * z_idio
-        ret = daily_drift + daily_vol * shock
-        ret = max(-0.18, min(0.18, ret))
+        if is_vix:
+            # Mean-reverting Ornstein-Uhlenbeck style log-return around VIX ~ 18.5
+            mean_rev = 0.06 * math.log(start_price / max(8.0, prev_close))
+            ret = mean_rev + daily_vol * shock
+            ret = max(-0.18, min(0.22, ret))
+        else:
+            ret = daily_drift + daily_vol * shock
+            ret = max(-0.18, min(0.18, ret))
 
         gap = rng_id.gauss(0.0, daily_vol * 0.25)
         open_p = max(0.01, prev_close * (1.0 + gap))
         close_p = max(0.01, prev_close * math.exp(ret))
+        if is_vix:
+            open_p = max(9.5, min(65.0, open_p))
+            close_p = max(9.5, min(65.0, close_p))
         intraday_spread = abs(rng_id.gauss(0.0, daily_vol * 0.55))
         high_p = max(open_p, close_p) * (1.0 + intraday_spread)
         low_p = max(0.01, min(open_p, close_p) * (1.0 - intraday_spread))
@@ -1058,3 +1084,31 @@ def load_universe(
             "anomalies": detect_anomalies(filtered),
         }
     return aligned
+
+
+def load_macro_context(
+    source: str = "auto",
+    cache_db: str = "data/quant.db",
+    include_realtime: bool = False,
+) -> dict[str, list[Bar]]:
+    """Load global macro barometer series gracefully without failing if any single symbol errors."""
+    mode = (source or "auto").strip().lower()
+    use_rt = bool(include_realtime) and mode not in ("demo", "cache")
+    macro_bars: dict[str, list[Bar]] = {}
+
+    for sym in MACRO_BAROMETER_SYMBOLS:
+        try:
+            loaded = load_bars(
+                sym,
+                source=mode,
+                cache_db=cache_db,
+                years=2,
+                include_realtime=use_rt,
+            )
+            bars = loaded.get("bars") or []
+            if bars:
+                macro_bars[sym] = bars
+        except Exception:  # noqa: BLE001
+            continue
+
+    return macro_bars

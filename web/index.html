@@ -679,14 +679,187 @@
       flex: 0 1 200px;
     }
 
+    /* External Event Toggles */
+    .events-bar {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 12px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border-soft);
+    }
+
+    .events-bar-label {
+      font-size: 12px;
+      color: var(--text-2);
+      font-weight: 600;
+      margin-right: 4px;
+    }
+
+    .event-toggle-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 11px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text-2);
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .event-toggle-btn:hover:not(:disabled) {
+      border-color: rgba(245, 158, 11, 0.5);
+      color: var(--text);
+    }
+
+    .event-toggle-btn.active {
+      border-color: rgba(245, 158, 11, 0.65);
+      background: var(--amber-soft);
+      color: #fde68a;
+      box-shadow: 0 0 0 1px rgba(245, 158, 11, 0.2);
+    }
+
+    .event-toggle-btn:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    /* Macro Barometer Strip */
+    .macro-barometer {
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border-soft);
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .macro-barometer-title {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-2);
+      margin-right: 2px;
+    }
+
+    .macro-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.72);
+      border: 1px solid var(--border-soft);
+      font-size: 12px;
+      color: var(--text);
+    }
+
+    .macro-pill-sym {
+      font-weight: 600;
+      color: var(--text-2);
+    }
+
+    /* 4-Stage Decision Chain & Invalidation Box */
+    .invalidation-box {
+      margin-top: 12px;
+      padding: 10px 14px;
+      border-radius: var(--radius-sm);
+      background: rgba(239, 68, 68, 0.08);
+      border: 1px solid rgba(239, 68, 68, 0.32);
+      border-left: 3px solid var(--red);
+      font-size: 12.5px;
+      color: #fecaca;
+      line-height: 1.55;
+    }
+
+    .decision-chain-wrap {
+      margin-top: 14px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border-soft);
+    }
+
+    .decision-chain-heading {
+      font-size: 12.5px;
+      font-weight: 650;
+      color: var(--text-2);
+      margin-bottom: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .decision-chain-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    @media (max-width: 1020px) {
+      .decision-chain-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    @media (max-width: 640px) {
+      .decision-chain-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .chain-step {
+      position: relative;
+      padding: 10px 12px;
+      border-radius: var(--radius-sm);
+      background: rgba(11, 14, 20, 0.55);
+      border: 1px solid var(--border-soft);
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .chain-step-title {
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--cyan);
+    }
+
+    .chain-step-summary {
+      font-size: 12px;
+      color: var(--text-2);
+      line-height: 1.5;
+    }
+
     .crowd-card {
       margin-top: 16px;
       border-color: rgba(16, 185, 129, 0.28);
     }
 
+    .sandbox-trap-banner {
+      margin-bottom: 12px;
+      padding: 10px 14px;
+      border-radius: var(--radius-sm);
+      background: rgba(239, 68, 68, 0.12);
+      border: 1px solid rgba(239, 68, 68, 0.42);
+      color: #fecaca;
+      font-size: 13px;
+      line-height: 1.5;
+      display: none;
+    }
+
+    .sandbox-trap-banner.show {
+      display: block;
+    }
+
     .crowd-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
       gap: 12px;
     }
 
@@ -714,19 +887,24 @@
       color: var(--text);
     }
 
-    .crowd-stance {
+    .crowd-motive {
       font-size: 11.5px;
-      font-weight: 600;
-      padding: 2px 8px;
-      border-radius: 999px;
-      background: rgba(56, 189, 248, 0.14);
-      color: #7dd3fc;
+      color: var(--text-3);
+      line-height: 1.45;
+    }
+
+    .crowd-thinking {
+      font-size: 12.5px;
+      color: var(--text);
+      line-height: 1.5;
     }
 
     .crowd-move {
-      font-size: 12.5px;
-      color: var(--text-2);
-      line-height: 1.5;
+      font-size: 12px;
+      color: #7dd3fc;
+      line-height: 1.45;
+      padding-top: 4px;
+      border-top: 1px dashed var(--border-soft);
     }
 
     /* Real-Time Quote Strip */
@@ -966,6 +1144,172 @@
       line-height: 1.5;
     }
 
+    .latent-alerts-box {
+      margin-top: 12px;
+      padding: 12px 14px;
+      border-radius: var(--radius-sm);
+      background: linear-gradient(135deg, rgba(245, 158, 11, 0.14), rgba(239, 68, 68, 0.10));
+      border: 1px solid rgba(245, 158, 11, 0.45);
+      display: none;
+    }
+
+    .latent-alerts-box.show {
+      display: block;
+    }
+
+    .latent-alerts-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: #fde68a;
+      margin-bottom: 6px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .latent-alert-item {
+      font-size: 12.5px;
+      color: #fef3c7;
+      line-height: 1.5;
+      padding: 4px 0;
+      border-top: 1px dashed rgba(245, 158, 11, 0.25);
+    }
+
+    .latent-alert-item:first-of-type {
+      border-top: none;
+    }
+
+    .dimensions-grid {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 10px;
+      margin-top: 12px;
+    }
+
+    @media (max-width: 1120px) {
+      .dimensions-grid {
+        grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      }
+    }
+
+    .dim-card {
+      padding: 10px 12px;
+      border-radius: var(--radius-sm);
+      background: rgba(11, 14, 20, 0.52);
+      border: 1px solid var(--border-soft);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .dim-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .dim-name {
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .dim-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      font-size: 11.5px;
+      color: var(--text-2);
+    }
+
+    .analogue-box {
+      margin-top: 12px;
+      padding: 12px 14px;
+      border-radius: var(--radius-sm);
+      background: var(--surface-2);
+      border: 1px solid var(--border-soft);
+    }
+
+    .analogue-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+
+    .analogue-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .analogue-summary {
+      font-size: 12.5px;
+      color: var(--text);
+      line-height: 1.5;
+    }
+
+    .analogue-matches {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 8px;
+      margin-top: 8px;
+    }
+
+    .analogue-match-pill {
+      padding: 8px 10px;
+      border-radius: 6px;
+      background: rgba(11, 14, 20, 0.5);
+      border: 1px solid var(--border-soft);
+      font-size: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .analogue-diff {
+      margin-top: 8px;
+      padding: 8px 10px;
+      border-radius: 6px;
+      background: rgba(245, 158, 11, 0.10);
+      border-left: 3px solid var(--amber);
+      font-size: 12px;
+      color: #fde68a;
+      line-height: 1.5;
+    }
+
+    .factor-filter-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 14px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border-soft);
+    }
+
+    .factor-filter-tabs {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .factor-item.amplified {
+      border-color: rgba(245, 158, 11, 0.55);
+      background: linear-gradient(180deg, rgba(245, 158, 11, 0.08), rgba(24, 32, 48, 0.96));
+    }
+
+    .factor-item.low-utility {
+      opacity: 0.72;
+    }
+
     .expert-drawer {
       margin-top: 20px;
       border: 1px solid var(--border);
@@ -1083,6 +1427,14 @@
         </div>
       </div>
 
+      <div id="externalEventsBar" class="events-bar" role="group" aria-label="外生政经与市场事件开关">
+        <span class="events-bar-label">外生事件情景（可选叠加）：</span>
+        <button class="event-toggle-btn" type="button" data-event="fed_rate_window" aria-pressed="false">议息/利率窗口</button>
+        <button class="event-toggle-btn" type="button" data-event="tariff_geopolitics" aria-pressed="false">关税/地缘摩擦</button>
+        <button class="event-toggle-btn" type="button" data-event="ai_tech_breakthrough" aria-pressed="false">AI/科技催化</button>
+        <button class="event-toggle-btn" type="button" data-event="earnings_peak" aria-pressed="false">财报密集期</button>
+      </div>
+
       <div id="errorBanner" class="alert-banner error" role="alert"></div>
       <div id="feeTrapBanner" class="alert-banner warn" role="status"></div>
     </section>
@@ -1091,8 +1443,8 @@
     <section class="card realtime-strip-card" aria-label="实时行情">
       <div class="card-header" style="margin-bottom:10px;">
         <div>
-          <h2 class="card-title">实时行情</h2>
-          <p class="card-subtitle">当前板块标的盘口快照（自动识别实时盘口或缓存/演示行情）</p>
+          <h2 class="card-title">实时行情与全球宏观晴雨表</h2>
+          <p class="card-subtitle">当前板块标的盘口快照 + 跨资产宏观晴雨表（VIX、美债、美元、黄金、行业风向标）</p>
         </div>
         <div class="realtime-controls">
           <span id="realtimeStatusText" class="realtime-status"></span>
@@ -1105,17 +1457,19 @@
       <div id="realtimeQuoteGrid" class="realtime-grid">
         <div class="realtime-item"><div class="realtime-ts">等待加载实时行情...</div></div>
       </div>
+      <div id="macroBarometerRow" class="macro-barometer" style="display:none;" aria-label="全球宏观晴雨表"></div>
     </section>
 
     <!-- Beginner Card 1: Auto-Selected Plan & Tomorrow Recommendation -->
     <section class="card action-plan-card" aria-label="自动择优方案与明日模拟建议">
       <div class="card-header">
         <div>
-          <h2 class="card-title">自动择优方案 · 明日模拟建议</h2>
-          <p class="card-subtitle">今日真实数据信号 · 已自动对比 3 套候选方案并结合硬止损与明日情绪收紧仓位</p>
+          <h2 class="card-title">自动择优方案 · 明日模拟建议（四步理性决策链）</h2>
+          <p class="card-subtitle">今日真实数据信号 · 严格零未来函数 · 实时数据与宏观 → 24因子多面体 → 五方资本博弈 → 最终收紧仓位与失效边界</p>
         </div>
         <div style="display:flex; gap:8px; flex-wrap:wrap;">
           <span id="chosenStrategyBadge" class="badge ok">胜出方案: 计算中...</span>
+          <span id="actionPositionBadge" class="badge info">建议仓位: --</span>
           <span id="actionDateBadge" class="badge info">数据截止: --</span>
         </div>
       </div>
@@ -1127,12 +1481,12 @@
           <div id="actionSourceSub" class="action-cell-sub">等待计算</div>
         </div>
         <div class="action-cell">
-          <div class="action-cell-label">明天买什么 / 怎么做</div>
+          <div class="action-cell-label">最终执行方向 / 标的</div>
           <div id="actionDirection" class="action-cell-value">--</div>
           <div id="actionLatestPrice" class="action-cell-sub num">最新收盘价: --</div>
         </div>
         <div class="action-cell">
-          <div class="action-cell-label">模拟参考金额 / 股数</div>
+          <div class="action-cell-label">建议仓位 / 参考金额</div>
           <div id="actionAmount" class="action-cell-value num">--</div>
           <div id="actionShares" class="action-cell-sub num">参考股数: --</div>
         </div>
@@ -1143,39 +1497,50 @@
         </div>
       </div>
 
+      <div id="actionInvalidation" class="invalidation-box" style="display:none;"></div>
+
+      <div id="decisionChainWrap" class="decision-chain-wrap" style="display:none;">
+        <div class="decision-chain-heading">
+          <span>四步因果决策链：1. 实时与宏观数据 → 2. 24因子多面体 → 3. 五方资本博弈 → 4. 最终策略</span>
+        </div>
+        <div id="decisionChainGrid" class="decision-chain-grid"></div>
+      </div>
+
       <div id="actionWhyStrategy" class="action-reason" style="border-left-color: var(--green);">点击上方板块后，这里会用大白话说明系统为什么挑中这套方案、为什么淘汰另外两套。</div>
       <div id="actionPlainReason" class="action-reason">点击上方板块后，这里会用大白话说明今天的走势和明天情绪如何微调仓位。</div>
       <div id="actionDisclaimer" class="action-disclaimer">仅限模拟研究参考：仅基于历史真实数据与模拟盘研究参考，不构成任何投资建议；真实资金请务必在看懂规则并充分模拟验证后自行决策。</div>
     </section>
 
-    <!-- Beginner Card 2: Tomorrow Market Crowd / Opponent Simulation -->
-    <section class="card crowd-card" aria-label="明日市场各方心理沙盘推演">
+    <!-- Beginner Card 2: Five-Party Profit-Seeking Capital Game Sandbox -->
+    <section class="card crowd-card" aria-label="明日市场各方心理沙盘推演 · 五方逐利资本博弈">
       <div class="card-header">
         <div>
-          <h2 class="card-title">明日市场各方心理沙盘推演</h2>
-          <p class="card-subtitle">根据最近 20~60 个交易日真实涨跌、成交量与偏离度，推演明天三路资金可能的动作</p>
+          <h2 class="card-title">五方逐利资本博弈沙盘（明日市场各方心理沙盘推演）</h2>
+          <p class="card-subtitle">严格基于真实行情与24因子可观测线索（绝不编造持仓），推演五路逐利资本各自算盘与博弈均衡</p>
         </div>
         <div style="display:flex; gap:8px; flex-wrap:wrap;">
-          <span id="crowdHeatBadge" class="badge info">情绪温度: --</span>
-          <span id="crowdMultBadge" class="badge">仓位安全系数: --</span>
+          <span id="crowdHeatBadge" class="badge info">博弈均衡: --</span>
+          <span id="crowdMultBadge" class="badge">博弈仓位系数: --</span>
         </div>
       </div>
 
+      <div id="sandboxTrapWarning" class="sandbox-trap-banner" role="alert"></div>
+
       <div id="crowdGrid" class="crowd-grid">
-        <div class="crowd-item"><div class="crowd-move">等待推演明日市场情绪...</div></div>
+        <div class="crowd-item"><div class="crowd-move">等待推演五方资本博弈...</div></div>
       </div>
 
       <div id="crowdTacticalNote" class="action-reason" style="border-left-color: var(--amber); margin-top: 12px;">
-        系统会根据明天情绪温度自动收紧仓位（只收紧、不放大），避免在过热或恐慌时冲动下单。
+        系统会根据五方博弈均衡自动收紧仓位（只收紧、不放大），避免在派发陷阱或拉锯震荡中追高接棒。
       </div>
     </section>
 
-    <!-- Beginner Card 2.5: Multi-Factor Comprehensive Impact Model -->
-    <section class="card impact-card" aria-label="多因子综合影响模型">
+    <!-- Beginner Card 2.5: 24-Factor 5-Dimension Polyhedron Impact Model -->
+    <section class="card impact-card" aria-label="24因子五维多面体综合影响模型">
       <div class="card-header">
         <div>
-          <h2 class="card-title">多因子综合影响模型（6因子市场研判）</h2>
-          <p class="card-subtitle">综合趋势动量、波动率、量价配合、均值拥挤、跨资产强弱与盘中实时脉冲，不确定性越高越收紧仓位</p>
+          <h2 class="card-title">24因子五维多面体综合影响模型</h2>
+          <p class="card-subtitle">覆盖价格趋势、波动风险、量价微观、跨资产宏观与市场外生结构，支持弱信号放大预警、低效因子降权与历史相似期对照</p>
         </div>
         <div style="display:flex; gap:8px; flex-wrap:wrap;">
           <span id="impactRegimeBadge" class="badge info">综合结论: --</span>
@@ -1193,8 +1558,12 @@
           <div id="impactConfidence" class="impact-metric-val num">--</div>
         </div>
         <div class="impact-metric-cell">
-          <div class="impact-metric-label">综合仓位系数</div>
+          <div class="impact-metric-label">多因子仓位系数</div>
           <div id="impactPosMult" class="impact-metric-val num">--</div>
+        </div>
+        <div class="impact-metric-cell">
+          <div class="impact-metric-label">低效因子降权数</div>
+          <div id="impactPrunedCount" class="impact-metric-val num">--</div>
         </div>
         <div class="impact-metric-cell">
           <div class="impact-metric-label">市场不可预测度</div>
@@ -1206,11 +1575,22 @@
       </div>
 
       <div id="impactSummaryPlain" class="action-reason" style="border-left-color: var(--cyan);">
-        等待加载多因子综合研判结论...
+        等待加载 24 因子五维多面体综合研判结论...
+      </div>
+
+      <div id="impactLatentAlerts" class="latent-alerts-box" role="status"></div>
+
+      <div id="impactDimensionsGrid" class="dimensions-grid"></div>
+
+      <div id="impactAnalogueBox" class="analogue-box" style="display:none;"></div>
+
+      <div class="factor-filter-bar">
+        <div id="impactFilterTabs" class="factor-filter-tabs" role="tablist" aria-label="24因子维度筛选"></div>
+        <button id="impactFactorsToggleBtn" class="btn-tab" type="button">收起明细</button>
       </div>
 
       <div id="impactFactorsList" class="impact-factors-list">
-        <div class="factor-item"><div class="factor-reason">等待拆解 6 因子信号...</div></div>
+        <div class="factor-item"><div class="factor-reason">等待拆解 24 因子信号...</div></div>
       </div>
     </section>
 
@@ -1551,6 +1931,10 @@
 
       const state = {
         activeSector: "us_core",
+        activeEvents: new Set(),
+        activeFactorFilter: "all",
+        factorsExpanded: true,
+        lastImpactModel: null,
         backtestData: null,
         paperData: null,
         riskData: null,
@@ -1592,6 +1976,9 @@
           autoBtn.classList.toggle("loading", isLoading);
         }
         document.querySelectorAll(".sector-btn").forEach((b) => {
+          b.disabled = isLoading;
+        });
+        document.querySelectorAll(".event-toggle-btn").forEach((b) => {
           b.disabled = isLoading;
         });
         const stBadge = $("autoStatusBadge");
@@ -1953,8 +2340,70 @@
         klChart.timeScale().fitContent();
       }
 
-      // ---- Render Today's Action Plan Card ----
-      function renderActionPlan(plan, data) {
+      // ---- Render Macro Barometer Strip ----
+      const MACRO_LABELS = {
+        "^VIX": "VIX恐慌",
+        "TLT": "美债TLT",
+        "UUP": "美元UUP",
+        "GLD": "黄金GLD",
+        "SMH": "半导体SMH",
+        "XLE": "能源XLE",
+        "SPY": "标普SPY",
+        "QQQ": "纳指QQQ",
+      };
+
+      function renderMacroSnapshot(macroMap) {
+        const row = $("macroBarometerRow");
+        if (!row) return;
+        const map = macroMap && typeof macroMap === "object" ? macroMap : {};
+        const entries = Object.keys(map);
+        if (!entries.length) {
+          row.style.display = "none";
+          row.innerHTML = "";
+          return;
+        }
+
+        const preferredOrder = ["^VIX", "TLT", "UUP", "GLD", "SMH", "XLE", "SPY", "QQQ"];
+        const sortedKeys = [];
+        const seen = new Set();
+        preferredOrder.forEach((k) => {
+          if (map[k] && !seen.has(k)) {
+            seen.add(k);
+            sortedKeys.push(k);
+          }
+        });
+        entries.forEach((k) => {
+          if (!seen.has(k)) {
+            seen.add(k);
+            sortedKeys.push(k);
+          }
+        });
+
+        const pills = sortedKeys
+          .map((sym) => {
+            const snap = map[sym] || {};
+            const label = MACRO_LABELS[sym] || sym;
+            const closeNum = Number(snap.close);
+            const closeStr = Number.isFinite(closeNum) && closeNum > 0 ? fmtNum(closeNum, closeNum < 10 ? 3 : 2) : "--";
+            const r5 = Number(snap.ret_5d);
+            const r5Class = Number.isNaN(r5) ? "muted" : r5 > 0 ? "pos" : r5 < 0 ? "neg" : "muted";
+            const r5Str = Number.isNaN(r5) ? "--" : fmtPct(r5, 1);
+            return (
+              "<span class='macro-pill' title='" + esc("日期 " + (snap.date || "--") + " · 20日 " + fmtPct(snap.ret_20d, 1)) + "'>" +
+              "<span class='macro-pill-sym'>" + esc(label) + "</span>" +
+              "<span class='num'>" + esc(closeStr) + "</span>" +
+              "<span class='num " + r5Class + "'>5日 " + esc(r5Str) + "</span>" +
+              "</span>"
+            );
+          })
+          .join("");
+
+        row.innerHTML = "<span class='macro-barometer-title'>全球宏观晴雨表：</span>" + pills;
+        row.style.display = "flex";
+      }
+
+      // ---- Render Today's Action Plan Card & 4-Step Decision Chain ----
+      function renderActionPlan(plan, data, decisionChain) {
         const p = plan || {};
         const asOf = p.as_of_date || "--";
         $("actionDateBadge").textContent = "数据截止: " + asOf;
@@ -1968,18 +2417,35 @@
         $("actionSourceSub").textContent = "行情来源: " + srcText;
 
         const dirEl = $("actionDirection");
-        const actLabel = p.action_label || "--";
+        const actDir = p.action_direction || p.action_label || "--";
         const tgtSym = p.target_symbol || "CASH";
-        dirEl.textContent = actLabel + " · " + tgtSym;
-        dirEl.className = "action-cell-value " + (actLabel.includes("做多") ? "pos" : actLabel.includes("做空") ? "neg" : "warn-text");
+        dirEl.textContent = actDir + " · " + tgtSym;
+        dirEl.className =
+          "action-cell-value " +
+          (actDir.includes("做多") ? "pos" : actDir.includes("反向") || actDir.includes("做空") ? "neg" : "warn-text");
 
         const lp = Number(p.latest_price || 0);
         $("actionLatestPrice").textContent = "最新收盘价: " + (lp > 0 ? fmtNum(lp, lp < 10 ? 4 : 2) : "--");
 
+        const rawPosPct =
+          p.position_pct !== undefined && p.position_pct !== null
+            ? Number(p.position_pct)
+            : p.suggested_position_pct !== undefined && p.suggested_position_pct !== null
+            ? Number(p.suggested_position_pct)
+            : null;
+        const posPctStr = rawPosPct !== null && Number.isFinite(rawPosPct) ? (rawPosPct * 100).toFixed(1) + "%" : "--";
+
+        const posBadge = $("actionPositionBadge");
+        if (posBadge) {
+          posBadge.textContent = "建议仓位: " + posPctStr;
+          posBadge.className =
+            "badge " + (rawPosPct === null ? "info" : rawPosPct <= 0 ? "warn" : rawPosPct >= 0.3 ? "ok" : "info");
+        }
+
         const amt = Number(p.suggested_amount || 0);
         const sh = Number(p.suggested_shares || 0);
-        $("actionAmount").textContent = amt > 0 ? fmtMoney(amt) : "0.00 (空仓)";
-        $("actionShares").textContent = sh > 0 ? ("约 " + fmtNum(sh, 2) + " 份/股 (已按本金与风控上限核算)") : "当前建议空仓观望，不占用资金";
+        $("actionAmount").textContent = (posPctStr !== "--" ? posPctStr + " · " : "") + (amt > 0 ? fmtMoney(amt) : "0.00 (空仓)");
+        $("actionShares").textContent = sh > 0 ? ("约 " + fmtNum(sh, 2) + " 份/股 (已按多因子与博弈系数收紧)") : "当前建议空仓观望，不占用资金";
 
         const slEl = $("actionStopLoss");
         const slSub = $("actionStopSub");
@@ -1993,6 +2459,38 @@
           slEl.textContent = "无需设置";
           slEl.className = "action-cell-value num muted";
           slSub.textContent = "未启用止损或当前非持多仓状态";
+        }
+
+        const invEl = $("actionInvalidation");
+        if (invEl) {
+          if (p.invalidation_condition) {
+            invEl.innerHTML = "<strong>结论失效条件：</strong>" + esc(p.invalidation_condition);
+            invEl.style.display = "block";
+          } else {
+            invEl.style.display = "none";
+            invEl.innerHTML = "";
+          }
+        }
+
+        const chainWrap = $("decisionChainWrap");
+        const chainGrid = $("decisionChainGrid");
+        const chainList = Array.isArray(decisionChain) ? decisionChain : [];
+        if (chainWrap && chainGrid) {
+          if (chainList.length) {
+            chainGrid.innerHTML = chainList
+              .map(
+                (item) =>
+                  "<div class='chain-step'>" +
+                  "<div class='chain-step-title'>" + esc(item.title || (item.step ? item.step + ". " + (item.stage || "") : "")) + "</div>" +
+                  "<div class='chain-step-summary'>" + esc(item.summary || "") + "</div>" +
+                  "</div>"
+              )
+              .join("");
+            chainWrap.style.display = "block";
+          } else {
+            chainWrap.style.display = "none";
+            chainGrid.innerHTML = "";
+          }
         }
 
         $("actionPlainReason").textContent = p.crowd_adjustment_note
@@ -2024,48 +2522,112 @@
         }
       }
 
-      // ---- Render Tomorrow Crowd / Opponent Simulation ----
-      function renderCrowdSimulation(crowd) {
-        const c = crowd || {};
+      // ---- Render Five-Party Profit-Seeking Capital Game Sandbox ----
+      function renderCapitalSandbox(sandbox, fallbackCrowd) {
+        const sb = sandbox && typeof sandbox === "object" && Array.isArray(sandbox.participants)
+          ? sandbox
+          : null;
+        const trapEl = $("sandboxTrapWarning");
+        const grid = $("crowdGrid");
+        const heatBadge = $("crowdHeatBadge");
+        const multBadge = $("crowdMultBadge");
+        const noteEl = $("crowdTacticalNote");
+
+        if (sb) {
+          const mood = sb.overall_mood || "--";
+          const mult = Number(sb.position_multiplier ?? 1.0);
+          if (heatBadge) {
+            heatBadge.textContent = "博弈均衡: " + mood;
+            if (mood === "顺势共振") heatBadge.className = "badge ok";
+            else if (mood === "高位派发陷阱" || mood === "恐慌错杀博弈") heatBadge.className = "badge danger";
+            else if (mood === "多空拉锯消耗") heatBadge.className = "badge warn";
+            else heatBadge.className = "badge info";
+          }
+          if (multBadge) {
+            multBadge.textContent = "博弈仓位系数: " + Math.round(mult * 100) + "%";
+            multBadge.className = "badge " + (mult >= 0.85 ? "ok" : mult >= 0.65 ? "info" : "warn");
+          }
+
+          if (trapEl) {
+            if (sb.trap_warning) {
+              trapEl.innerHTML = "<strong>博弈陷阱预警：</strong>" + esc(sb.trap_warning);
+              trapEl.classList.add("show");
+            } else {
+              trapEl.classList.remove("show");
+              trapEl.innerHTML = "";
+            }
+          }
+
+          const parts = sb.participants || [];
+          if (grid) {
+            if (!parts.length) {
+              grid.innerHTML = "<div class='crowd-item'><div class='crowd-move'>暂无五方博弈推演数据</div></div>";
+            } else {
+              grid.innerHTML = parts
+                .map((item) => {
+                  const stance = item.stance || "观望";
+                  const stanceCls =
+                    stance === "偏多" ? "ok" : stance === "偏空" ? "danger" : stance === "分歧" ? "warn" : "info";
+                  const bias = Number(item.bias_score);
+                  const biasStr = Number.isFinite(bias) ? " (" + (bias >= 0 ? "+" : "") + fmtNum(bias, 2) + ")" : "";
+                  return (
+                    "<div class='crowd-item'>" +
+                    "<div class='crowd-item-head'>" +
+                    "<span class='crowd-group'>" + esc(item.name || item.group || "") + "</span>" +
+                    "<span class='badge " + stanceCls + "'>" + esc(stance + biasStr) + "</span>" +
+                    "</div>" +
+                    "<div class='crowd-motive'>逐利诉求：" + esc(item.motive || "--") + "</div>" +
+                    "<div class='crowd-thinking'>" + esc(item.thinking || "") + "</div>" +
+                    "<div class='crowd-move'>下一步可能动作：" + esc(item.likely_next_move || item.likely_move || "") + "</div>" +
+                    "</div>"
+                  );
+                })
+                .join("");
+            }
+          }
+
+          if (noteEl) {
+            noteEl.textContent = "博弈均衡结论：" + (sb.equilibrium_summary || "按计划稳步执行。");
+          }
+          return;
+        }
+
+        // Fallback for legacy crowd_simulation payload
+        const c = fallbackCrowd || {};
         const heat = c.crowd_heat || "--";
         const mult = Number(c.position_multiplier ?? 1.0);
-
-        const heatBadge = $("crowdHeatBadge");
-        heatBadge.textContent = "明日情绪温度: " + heat;
-        if (heat === "温和偏暖") {
-          heatBadge.className = "badge ok";
-        } else if (heat === "拥挤过热") {
-          heatBadge.className = "badge warn";
-        } else if (heat === "恐慌抛售") {
-          heatBadge.className = "badge danger";
-        } else {
-          heatBadge.className = "badge info";
+        if (trapEl) {
+          trapEl.classList.remove("show");
+          trapEl.innerHTML = "";
         }
-
-        const multBadge = $("crowdMultBadge");
-        multBadge.textContent = "仓位安全系数: " + Math.round(mult * 100) + "%";
-        multBadge.className = "badge " + (mult >= 0.9 ? "ok" : mult >= 0.7 ? "info" : "warn");
-
+        if (heatBadge) {
+          heatBadge.textContent = "明日情绪温度: " + heat;
+          heatBadge.className = "badge " + (heat === "温和偏暖" ? "ok" : heat === "拥挤过热" ? "warn" : heat === "恐慌抛售" ? "danger" : "info");
+        }
+        if (multBadge) {
+          multBadge.textContent = "仓位安全系数: " + Math.round(mult * 100) + "%";
+          multBadge.className = "badge " + (mult >= 0.9 ? "ok" : mult >= 0.7 ? "info" : "warn");
+        }
         const parts = Array.isArray(c.participants) ? c.participants : [];
-        const grid = $("crowdGrid");
-        if (!parts.length) {
-          grid.innerHTML = "<div class='crowd-item'><div class='crowd-move'>暂无情绪推演数据</div></div>";
-        } else {
-          grid.innerHTML = parts
-            .map(
-              (item) =>
-                "<div class='crowd-item'>" +
-                "<div class='crowd-item-head'>" +
-                "<span class='crowd-group'>" + esc(item.group || "") + "</span>" +
-                "<span class='crowd-stance'>" + esc(item.stance || "") + "</span>" +
-                "</div>" +
-                "<div class='crowd-move'>" + esc(item.likely_move || "") + "</div>" +
-                "</div>"
-            )
-            .join("");
+        if (grid) {
+          grid.innerHTML = parts.length
+            ? parts
+                .map(
+                  (item) =>
+                    "<div class='crowd-item'>" +
+                    "<div class='crowd-item-head'>" +
+                    "<span class='crowd-group'>" + esc(item.group || "") + "</span>" +
+                    "<span class='crowd-stance'>" + esc(item.stance || "") + "</span>" +
+                    "</div>" +
+                    "<div class='crowd-move'>" + esc(item.likely_move || "") + "</div>" +
+                    "</div>"
+                )
+                .join("")
+            : "<div class='crowd-item'><div class='crowd-move'>暂无情绪推演数据</div></div>";
         }
-
-        $("crowdTacticalNote").textContent = "战术微调建议：" + (c.tactical_note || "按计划稳步执行。");
+        if (noteEl) {
+          noteEl.textContent = "战术微调建议：" + (c.tactical_note || "按计划稳步执行。");
+        }
       }
 
       // ---- Render Real-Time Quote Strip ----
@@ -2133,14 +2695,97 @@
           .join("");
       }
 
-      // ---- Render Multi-Factor Comprehensive Impact Model ----
+      // ---- Render 24-Factor 5-Dimension Polyhedron Impact Model ----
+      function renderImpactFactorList() {
+        const listEl = $("impactFactorsList");
+        const toggleBtn = $("impactFactorsToggleBtn");
+        if (!listEl) return;
+
+        if (toggleBtn) {
+          toggleBtn.textContent = state.factorsExpanded ? "收起因子明细" : "展开因子明细";
+        }
+        listEl.style.display = state.factorsExpanded ? "grid" : "none";
+        if (!state.factorsExpanded) return;
+
+        const m = state.lastImpactModel || {};
+        const factors = Array.isArray(m.factors) ? m.factors : [];
+        if (!factors.length) {
+          listEl.innerHTML = "<div class='factor-item'><div class='factor-reason'>暂无 24 因子拆解数据</div></div>";
+          return;
+        }
+
+        const filterKey = state.activeFactorFilter || "all";
+        let filtered = factors;
+        if (filterKey === "alerts") {
+          filtered = factors.filter((f) => {
+            const sc = Math.abs(Number(f.score ?? 0));
+            const ew = Number(f.effective_weight ?? f.weight ?? 0);
+            return Boolean(f.weak_signal_amplified) || (!f.low_utility && (sc >= 0.25 || ew >= 0.048));
+          });
+        } else if (filterKey !== "all") {
+          filtered = factors.filter((f) => f.dimension === filterKey);
+        }
+
+        if (!filtered.length) {
+          listEl.innerHTML = "<div class='factor-item'><div class='factor-reason'>当前筛选条件下无匹配因子，可切换「全部24因子」查看完整拆解。</div></div>";
+          return;
+        }
+
+        listEl.innerHTML = filtered
+          .map((f) => {
+            const score = Math.max(-1, Math.min(1, Number(f.score ?? 0)));
+            const eff = Math.max(0, Math.min(1, Number(f.effectiveness ?? 0)));
+            const effW = Number(f.effective_weight ?? f.weight ?? 0);
+            const contrib = Number(f.contribution ?? 0);
+            const widthPct = (Math.abs(score) * 50).toFixed(2);
+            const leftPct = (score >= 0 ? 50 : 50 - Math.abs(score) * 50).toFixed(2);
+            const barClass = score >= 0 ? "pos" : "neg";
+            const label = f.impact_label || "中性观望";
+            const badgeClass = label === "正面支撑" ? "ok" : label === "负面拖累" ? "danger" : "info";
+            const scoreStr = (score >= 0 ? "+" : "") + fmtNum(score, 2);
+            const contribStr = (contrib >= 0 ? "+" : "") + fmtNum(contrib, 3);
+            const effStr = Math.round(eff * 100) + "%";
+            const wStr = (effW * 100).toFixed(1) + "%";
+            const isAmp = Boolean(f.weak_signal_amplified);
+            const isLow = Boolean(f.low_utility);
+            const cardCls = "factor-item" + (isAmp ? " amplified" : "") + (isLow ? " low-utility" : "");
+
+            const ampBadge = isAmp ? "<span class='badge warn'>弱信号放大</span>" : "";
+            const lowBadge = isLow ? "<span class='badge'>低效降权</span>" : "";
+            const dimTag = f.dimension_name ? "<span class='badge'>" + esc(f.dimension_name) + "</span>" : "";
+
+            return (
+              "<div class='" + cardCls + "'>" +
+              "<div class='factor-head'>" +
+              "<div class='factor-title-wrap'>" +
+              "<span class='factor-name'>" + esc(f.name || f.id || "") + "</span>" +
+              "<span class='badge " + badgeClass + "'>" + esc(label) + "</span>" +
+              ampBadge +
+              lowBadge +
+              dimTag +
+              "</div>" +
+              "<span class='factor-nums num'>得分 " + esc(scoreStr) + " · 有效度 " + esc(effStr) + " · 权重 " + esc(wStr) + " · 贡献 " + esc(contribStr) + "</span>" +
+              "</div>" +
+              "<div class='factor-bi-bar' aria-hidden='true'>" +
+              "<div class='factor-bi-zero'></div>" +
+              "<div class='factor-bi-fill " + barClass + "' style='left:" + leftPct + "%; width:" + widthPct + "%;'></div>" +
+              "</div>" +
+              "<div class='factor-reason'>" + esc(f.plain_reason || "") + "</div>" +
+              "</div>"
+            );
+          })
+          .join("");
+      }
+
       function renderImpactModel(impact) {
         const m = impact || {};
+        state.lastImpactModel = m;
         const regime = m.regime_label || "--";
         const uncertainty = Math.max(0, Math.min(1, Number(m.uncertainty ?? 0)));
         const confidence = Math.max(0, Math.min(1, Number(m.confidence ?? 0)));
         const composite = Number(m.composite_score ?? 0);
         const posMult = Number(m.position_multiplier ?? 1);
+        const prunedCount = Number(m.pruned_low_utility_count ?? 0);
 
         const regBadge = $("impactRegimeBadge");
         if (regBadge) {
@@ -2164,6 +2809,7 @@
         }
         if ($("impactConfidence")) $("impactConfidence").textContent = Math.round(confidence * 100) + "%";
         if ($("impactPosMult")) $("impactPosMult").textContent = Math.round(posMult * 100) + "%";
+        if ($("impactPrunedCount")) $("impactPrunedCount").textContent = String(prunedCount) + " 项";
 
         const uncPct = Math.round(uncertainty * 100);
         if ($("impactUncertaintyPct")) $("impactUncertaintyPct").textContent = uncPct + "%";
@@ -2174,47 +2820,162 @@
         }
 
         if ($("impactSummaryPlain")) {
-          $("impactSummaryPlain").textContent = m.summary_plain || "暂无多因子综合研判说明。";
+          $("impactSummaryPlain").textContent = m.summary_plain || "暂无 24 因子综合研判说明。";
         }
 
-        const listEl = $("impactFactorsList");
-        if (!listEl) return;
+        // Latent weak-signal anomaly alerts
+        const alertsEl = $("impactLatentAlerts");
+        const alerts = Array.isArray(m.latent_alerts) ? m.latent_alerts : [];
+        if (alertsEl) {
+          if (alerts.length) {
+            alertsEl.innerHTML =
+              "<div class='latent-alerts-title'>潜伏弱信号异动预警（共 " + esc(String(alerts.length)) + " 项非线性放大）</div>" +
+              alerts
+                .map((a) => {
+                  const zStr = Number.isFinite(Number(a.z_score)) ? " · Z=" + fmtNum(a.z_score, 2) : "";
+                  const sStr = Number.isFinite(Number(a.score)) ? " · 得分 " + (Number(a.score) >= 0 ? "+" : "") + fmtNum(a.score, 2) : "";
+                  return (
+                    "<div class='latent-alert-item'>" +
+                    "<strong>[" + esc(a.dimension || "异动维度") + "] " + esc(a.name || a.factor_id || "") + "</strong>" +
+                    "<span class='num'>" + esc(zStr + sStr) + "</span> — " +
+                    esc(a.reason || "") +
+                    "</div>"
+                  );
+                })
+                .join("");
+            alertsEl.classList.add("show");
+          } else {
+            alertsEl.classList.remove("show");
+            alertsEl.innerHTML = "";
+          }
+        }
+
+        // 5-Dimension Summary Cards
+        const dimsEl = $("impactDimensionsGrid");
+        const dims = Array.isArray(m.dimensions_summary) ? m.dimensions_summary : [];
+        if (dimsEl) {
+          if (!dims.length) {
+            dimsEl.innerHTML = "";
+          } else {
+            dimsEl.innerHTML = dims
+              .map((d) => {
+                const sc = Math.max(-1, Math.min(1, Number(d.score ?? 0)));
+                const widthPct = (Math.abs(sc) * 50).toFixed(2);
+                const leftPct = (sc >= 0 ? 50 : 50 - Math.abs(sc) * 50).toFixed(2);
+                const barCls = sc >= 0 ? "pos" : "neg";
+                const lbl = d.impact_label || "中性观望";
+                const bCls = lbl === "正面支撑" ? "ok" : lbl === "负面拖累" ? "danger" : "info";
+                const scStr = (sc >= 0 ? "+" : "") + fmtNum(sc, 2);
+                const wPct = (Number(d.effective_weight ?? 0) * 100).toFixed(1) + "%";
+                const ampCnt = Number(d.amplified_count ?? 0);
+                return (
+                  "<div class='dim-card' title='" + esc(d.summary_plain || "") + "'>" +
+                  "<div class='dim-head'>" +
+                  "<span class='dim-name'>" + esc(d.name || d.id || "") + "</span>" +
+                  "<span class='badge " + bCls + "'>" + esc(lbl + " " + scStr) + "</span>" +
+                  "</div>" +
+                  "<div class='factor-bi-bar' aria-hidden='true'>" +
+                  "<div class='factor-bi-zero'></div>" +
+                  "<div class='factor-bi-fill " + barCls + "' style='left:" + leftPct + "%; width:" + widthPct + "%;'></div>" +
+                  "</div>" +
+                  "<div class='dim-meta'>" +
+                  "<span>" + esc(String(d.factor_count || 0)) + " 因子 · 权重 " + esc(wPct) + "</span>" +
+                  (ampCnt > 0 ? "<span class='warn-text'>含 " + esc(String(ampCnt)) + " 异动</span>" : "<span>平稳</span>") +
+                  "</div>" +
+                  "</div>"
+                );
+              })
+              .join("");
+          }
+        }
+
+        // Historical Analogue & Why This Time Differs
+        const haBox = $("impactAnalogueBox");
+        const ha = m.historical_analogue;
+        if (haBox) {
+          if (ha && typeof ha === "object" && (ha.summary_plain || (Array.isArray(ha.matches) && ha.matches.length))) {
+            const matches = Array.isArray(ha.matches) ? ha.matches : [];
+            const winRate = ha.win_rate_10d !== undefined ? Math.round(Number(ha.win_rate_10d) * 100) + "%" : "--";
+            const avgRet = ha.avg_next_10d_return !== undefined ? fmtPct(ha.avg_next_10d_return, 2) : "--";
+            const matchesHtml = matches.length
+              ? "<div class='analogue-matches'>" +
+                matches
+                  .map(
+                    (mt) =>
+                      "<div class='analogue-match-pill'>" +
+                      "<div><strong>" + esc(mt.date || "--") + "</strong> · 相似度 <span class='num'>" + esc(Math.round(Number(mt.similarity || 0) * 100) + "%") + "</span></div>" +
+                      "<div class='muted num'>当时20日 " + esc(fmtPct(mt.ret_20d, 1)) + " · 波动 " + esc((Number(mt.ann_vol_20d || 0) * 100).toFixed(1) + "%") + "</div>" +
+                      "<div class='num " + (Number(mt.next_10d_return || 0) >= 0 ? "pos" : "neg") + "'>随后10日真实涨跌: " + esc(fmtPct(mt.next_10d_return, 2)) + "</div>" +
+                      "</div>"
+                  )
+                  .join("") +
+                "</div>"
+              : "";
+            const diffHtml = ha.why_this_time_differs
+              ? "<div class='analogue-diff'><strong>为何不能照搬历史：</strong>" + esc(ha.why_this_time_differs) + "</div>"
+              : "";
+            haBox.innerHTML =
+              "<div class='analogue-head'>" +
+              "<span class='analogue-title'>历史相似状态对照（仅作赔率参考，禁止机械刻舟求剑）</span>" +
+              "<span class='badge info'>10日胜率 " + esc(winRate) + " · 均值 " + esc(avgRet) + "</span>" +
+              "</div>" +
+              "<div class='analogue-summary'>" + esc(ha.summary_plain || "") + "</div>" +
+              matchesHtml +
+              diffHtml;
+            haBox.style.display = "block";
+          } else {
+            haBox.style.display = "none";
+            haBox.innerHTML = "";
+          }
+        }
+
+        // Factor Filter Tabs
+        const tabsEl = $("impactFilterTabs");
         const factors = Array.isArray(m.factors) ? m.factors : [];
-        if (!factors.length) {
-          listEl.innerHTML = "<div class='factor-item'><div class='factor-reason'>暂无 6 因子拆解数据</div></div>";
-          return;
+        if (tabsEl) {
+          const alertCount = factors.filter((f) => {
+            const sc = Math.abs(Number(f.score ?? 0));
+            const ew = Number(f.effective_weight ?? f.weight ?? 0);
+            return Boolean(f.weak_signal_amplified) || (!f.low_utility && (sc >= 0.25 || ew >= 0.048));
+          }).length;
+          const tabs = [
+            { id: "all", label: "全部" + factors.length + "因子" },
+            { id: "alerts", label: "仅看异动与核心 (" + alertCount + ")" },
+          ];
+          dims.forEach((d) => {
+            tabs.push({ id: d.id, label: d.name + " (" + (d.factor_count || 0) + ")" });
+          });
+
+          const validIds = new Set(tabs.map((t) => t.id));
+          if (!validIds.has(state.activeFactorFilter)) {
+            state.activeFactorFilter = "all";
+          }
+
+          tabsEl.innerHTML = tabs
+            .map(
+              (t) =>
+                "<button class='btn-tab" +
+                (state.activeFactorFilter === t.id ? " active" : "") +
+                "' type='button' data-filter='" +
+                esc(t.id) +
+                "'>" +
+                esc(t.label) +
+                "</button>"
+            )
+            .join("");
+
+          tabsEl.querySelectorAll("button[data-filter]").forEach((btn) => {
+            btn.addEventListener("click", () => {
+              state.activeFactorFilter = btn.getAttribute("data-filter") || "all";
+              tabsEl.querySelectorAll("button[data-filter]").forEach((b) => {
+                b.classList.toggle("active", b === btn);
+              });
+              renderImpactFactorList();
+            });
+          });
         }
 
-        listEl.innerHTML = factors
-          .map((f) => {
-            const score = Math.max(-1, Math.min(1, Number(f.score ?? 0)));
-            const contrib = Number(f.contribution ?? 0);
-            const widthPct = (Math.abs(score) * 50).toFixed(2);
-            const leftPct = (score >= 0 ? 50 : 50 - Math.abs(score) * 50).toFixed(2);
-            const barClass = score >= 0 ? "pos" : "neg";
-            const label = f.impact_label || "中性观望";
-            const badgeClass = label === "正面支撑" ? "ok" : label === "负面拖累" ? "danger" : "info";
-            const scoreStr = (score >= 0 ? "+" : "") + fmtNum(score, 2);
-            const contribStr = (contrib >= 0 ? "+" : "") + fmtNum(contrib, 3);
-
-            return (
-              "<div class='factor-item'>" +
-              "<div class='factor-head'>" +
-              "<div class='factor-title-wrap'>" +
-              "<span class='factor-name'>" + esc(f.name || f.id || "") + "</span>" +
-              "<span class='badge " + badgeClass + "'>" + esc(label) + "</span>" +
-              "</div>" +
-              "<span class='factor-nums num'>得分 " + esc(scoreStr) + " · 贡献 " + esc(contribStr) + "</span>" +
-              "</div>" +
-              "<div class='factor-bi-bar' aria-hidden='true'>" +
-              "<div class='factor-bi-zero'></div>" +
-              "<div class='factor-bi-fill " + barClass + "' style='left:" + leftPct + "%; width:" + widthPct + "%;'></div>" +
-              "</div>" +
-              "<div class='factor-reason'>" + esc(f.plain_reason || "") + "</div>" +
-              "</div>"
-            );
-          })
-          .join("");
+        renderImpactFactorList();
       }
 
       // ---- Render 3-Candidate OOS Comparison Table (Inside Expert Drawer) ----
@@ -2646,8 +3407,9 @@
           (data.sector_name || "") + " · 胜出方案「" + (fp.chosen_strategy_name || "") + "」净值 vs 一直拿着不动";
 
         renderRealtimeQuotes(data.realtime_quotes, data.symbols);
-        renderActionPlan(fp, adapted);
-        renderCrowdSimulation(data.crowd_simulation);
+        renderMacroSnapshot(data.macro_snapshot);
+        renderActionPlan(fp, adapted, data.decision_chain);
+        renderCapitalSandbox(data.capital_sandbox, data.crowd_simulation);
         renderImpactModel(data.impact_model);
         renderCharts(adapted.bars, adapted.equity_curve, adapted.trades);
         renderKPIs(adapted);
@@ -2660,10 +3422,20 @@
         renderTradesTable();
       }
 
+      function syncEventButtons() {
+        document.querySelectorAll(".event-toggle-btn").forEach((btn) => {
+          const ev = btn.getAttribute("data-event") || "";
+          const active = state.activeEvents.has(ev);
+          btn.classList.toggle("active", active);
+          btn.setAttribute("aria-pressed", active ? "true" : "false");
+        });
+      }
+
       async function runAutoSector(sectorId) {
         const sid = sectorId || state.activeSector || "us_core";
         state.activeSector = sid;
         syncSectorButtons();
+        syncEventButtons();
         showError("");
         setLoading(true);
         try {
@@ -2681,6 +3453,9 @@
             min_fee: minFee,
             source: src,
           });
+          if (state.activeEvents.size > 0) {
+            params.set("events", Array.from(state.activeEvents).join(","));
+          }
           const res = await fetch("/api/auto-sector?" + params.toString());
           const data = await res.json();
           if (!res.ok || data.error) {
@@ -2717,6 +3492,9 @@
             source: src,
             realtime: "1",
           });
+          if (state.activeEvents.size > 0) {
+            params.set("events", Array.from(state.activeEvents).join(","));
+          }
           const res = await fetch("/api/auto-sector?" + params.toString());
           const data = await res.json();
           if (!res.ok || data.error) {
@@ -2757,6 +3535,9 @@
             fast: $("fast").value || "20",
             slow: $("slow").value || "60",
           });
+          if (state.activeEvents.size > 0) {
+            params.set("events", Array.from(state.activeEvents).join(","));
+          }
 
           const res = await fetch("/api/backtest?" + params.toString());
           const data = await res.json();
@@ -2777,7 +3558,9 @@
           renderKPIs(data);
           renderCandidatesTable([]);
           renderRealtimeQuotes(data.realtime_quotes, data.symbols);
-          renderActionPlan(data.action_plan, data);
+          renderMacroSnapshot(data.macro_snapshot);
+          renderActionPlan(data.action_plan, data, []);
+          renderCapitalSandbox(data.capital_sandbox, data.crowd_simulation);
           renderImpactModel(data.impact_model);
           renderCharts(data.bars || [], data.equity_curve || [], data.trades || []);
           renderAudit(data);
@@ -2841,6 +3624,25 @@
           runAutoSector(sid);
         });
       });
+      document.querySelectorAll(".event-toggle-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const ev = btn.getAttribute("data-event");
+          if (!ev) return;
+          if (state.activeEvents.has(ev)) {
+            state.activeEvents.delete(ev);
+          } else {
+            state.activeEvents.add(ev);
+          }
+          syncEventButtons();
+          runAutoSector(state.activeSector);
+        });
+      });
+      if ($("impactFactorsToggleBtn")) {
+        $("impactFactorsToggleBtn").addEventListener("click", () => {
+          state.factorsExpanded = !state.factorsExpanded;
+          renderImpactFactorList();
+        });
+      }
       $("autoRunBtn").addEventListener("click", () => runAutoSector(state.activeSector));
       if ($("refreshRealtimeBtn")) {
         $("refreshRealtimeBtn").addEventListener("click", refreshRealtimeQuotes);

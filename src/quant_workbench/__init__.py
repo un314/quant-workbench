@@ -20,6 +20,7 @@ from .backtest import (
 from .data import (
     DEFAULT_UNIVERSE,
     EXTENDED_UNIVERSE,
+    MACRO_BAROMETER_SYMBOLS,
     Bar,
     detect_anomalies,
     fetch_realtime_quote,
@@ -27,14 +28,16 @@ from .data import (
     fetch_yahoo_chart,
     generate_demo_bars,
     load_bars,
+    load_macro_context,
     load_universe,
     merge_realtime_bar,
 )
 from .factors import evaluate_comprehensive_impact
 from .paper import PaperLedger
 from .risk import RiskConfig, evaluate_risk_gate
+from .sandbox import simulate_capital_game
 
-__version__ = "0.3.0"
+__version__ = "0.5.0"
 
 __all__ = [
     "__version__",
@@ -44,6 +47,7 @@ __all__ = [
     "Bar",
     "DEFAULT_UNIVERSE",
     "EXTENDED_UNIVERSE",
+    "MACRO_BAROMETER_SYMBOLS",
     "EXECUTION_LAG_DAYS",
     "fetch_yahoo_chart",
     "fetch_realtime_quote",
@@ -52,8 +56,10 @@ __all__ = [
     "generate_demo_bars",
     "detect_anomalies",
     "load_bars",
+    "load_macro_context",
     "load_universe",
     "evaluate_comprehensive_impact",
+    "simulate_capital_game",
     "run_trend_ma_backtest",
     "run_dual_momentum_backtest",
     "build_today_action_plan",

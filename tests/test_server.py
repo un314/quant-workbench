@@ -156,8 +156,11 @@ class TestQuantWorkbenchServer(unittest.TestCase):
         self.assertIn("action_plan", data2)
         self.assertTrue(data2["action_plan"]["as_of_date"])
         self.assertIn("impact_model", data2)
+        self.assertIn("capital_sandbox", data2)
+        self.assertIn("macro_snapshot", data2)
         self.assertIn("realtime_quotes", data2)
-        self.assertEqual(len(data2["impact_model"]["factors"]), 6)
+        self.assertEqual(len(data2["impact_model"]["factors"]), 24)
+        self.assertEqual(len(data2["capital_sandbox"]["participants"]), 5)
 
     def test_api_auto_sector_and_invalid_sector_400(self) -> None:
         for sector_id in ("us_core", "cn_etf", "us_sector"):
@@ -176,10 +179,33 @@ class TestQuantWorkbenchServer(unittest.TestCase):
             self.assertIn("correlation", data)
             self.assertIn("risk", data)
             self.assertIn("impact_model", data)
+            self.assertIn("capital_sandbox", data)
+            self.assertIn("macro_snapshot", data)
+            self.assertIn("decision_chain", data)
             self.assertIn("realtime_quotes", data)
-            self.assertEqual(len(data["impact_model"]["factors"]), 6)
+            self.assertEqual(len(data["impact_model"]["factors"]), 24)
+            self.assertEqual(len(data["impact_model"]["dimensions_summary"]), 5)
+            self.assertEqual(len(data["capital_sandbox"]["participants"]), 5)
+            self.assertEqual(len(data["decision_chain"]), 4)
             self.assertGreaterEqual(data["crowd_simulation"]["position_multiplier"], 0.5)
             self.assertLessEqual(data["crowd_simulation"]["position_multiplier"], 1.0)
+            self.assertGreaterEqual(data["capital_sandbox"]["position_multiplier"], 0.45)
+            self.assertLessEqual(data["capital_sandbox"]["position_multiplier"], 1.0)
+
+        # Verify external events query parameter flows through to factor 24 and decision chain
+        status_ev, _, body_ev = self._get(
+            "/api/auto-sector?sector=cn_etf&source=demo&events=tariff_geopolitics"
+        )
+        self.assertEqual(status_ev, 200, body_ev.decode("utf-8", errors="replace"))
+        data_ev = json.loads(body_ev.decode("utf-8"))
+        self.assertEqual(len(data_ev["impact_model"]["factors"]), 24)
+        self.assertEqual(len(data_ev["capital_sandbox"]["participants"]), 5)
+        self.assertEqual(len(data_ev["decision_chain"]), 4)
+        ev_fac = next(
+            f for f in data_ev["impact_model"]["factors"] if f["id"] == "external_macro_events"
+        )
+        self.assertLess(ev_fac["score"], 0.0)
+        self.assertEqual(data_ev["params"]["external_events"], ["tariff_geopolitics"])
 
         status_bad, _, body_bad = self._get("/api/auto-sector?sector=invalid_sector&source=demo")
         self.assertEqual(status_bad, 400)

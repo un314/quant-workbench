@@ -38,17 +38,20 @@ from quant_workbench.backtest import (
 )
 from quant_workbench.data import (
     DEFAULT_UNIVERSE,
+    MACRO_BAROMETER_SYMBOLS,
     _save_realtime_quote,
     detect_anomalies,
     fetch_realtime_quotes,
     generate_demo_bars,
     load_bars,
+    load_macro_context,
     load_universe,
     merge_realtime_bar,
 )
-from quant_workbench.factors import evaluate_comprehensive_impact
+from quant_workbench.factors import FACTOR_REGISTRY, evaluate_comprehensive_impact
 from quant_workbench.paper import PaperLedger
 from quant_workbench.risk import RiskConfig, evaluate_risk_gate
+from quant_workbench.sandbox import simulate_capital_game
 
 
 class TestDataLayer(unittest.TestCase):
@@ -491,12 +494,29 @@ class TestAdvisorModule(unittest.TestCase):
                 self.assertLessEqual(crowd["position_multiplier"], 1.0)
                 self.assertEqual(len(crowd["participants"]), 3)
 
-                for key in ("best_backtest", "best_audit", "correlation", "risk", "impact_model", "realtime_quotes"):
+                for key in (
+                    "best_backtest",
+                    "best_audit",
+                    "correlation",
+                    "risk",
+                    "impact_model",
+                    "capital_sandbox",
+                    "macro_snapshot",
+                    "decision_chain",
+                    "realtime_quotes",
+                ):
                     self.assertIn(key, rec)
                 self.assertLessEqual(fp["effective_position_pct"], 0.25 + 1e-9)
+                self.assertIn(fp["action_direction"], {"做多", "防御配置", "1倍反向防守", "空仓观望"})
+                self.assertTrue(fp["invalidation_condition"])
                 self.assertGreaterEqual(rec["impact_model"]["position_multiplier"], 0.35)
                 self.assertLessEqual(rec["impact_model"]["position_multiplier"], 1.0)
-                self.assertEqual(len(rec["impact_model"]["factors"]), 6)
+                self.assertEqual(len(rec["impact_model"]["factors"]), 24)
+                self.assertEqual(len(rec["impact_model"]["dimensions_summary"]), 5)
+                self.assertEqual(len(rec["capital_sandbox"]["participants"]), 5)
+                self.assertGreaterEqual(rec["capital_sandbox"]["position_multiplier"], 0.45)
+                self.assertLessEqual(rec["capital_sandbox"]["position_multiplier"], 1.0)
+                self.assertEqual(len(rec["decision_chain"]), 4)
 
             # Physical KILL file must force CASH and 0 amount
             (Path(tmp) / "KILL").write_text("STOP", encoding="utf-8")
@@ -536,16 +556,35 @@ class TestCLISmoke(unittest.TestCase):
                 parsed = json.loads(buf.getvalue())
                 self.assertIsInstance(parsed, dict)
 
-            # Plain-Chinese CLI advise output (non-JSON)
+            # Plain-Chinese CLI advise output (non-JSON) with external events
             buf_txt = io.StringIO()
             with redirect_stdout(buf_txt):
                 rc_txt = cli.main(
-                    ["advise", "--sector", "cn_etf", "--capital", "1000", "--min-fee", "0", "--source", "demo", "--db", db_path, "--base-dir", tmp]
+                    [
+                        "advise",
+                        "--sector",
+                        "cn_etf",
+                        "--capital",
+                        "1000",
+                        "--min-fee",
+                        "0",
+                        "--source",
+                        "demo",
+                        "--events",
+                        "tariff_geopolitics",
+                        "--db",
+                        db_path,
+                        "--base-dir",
+                        tmp,
+                    ]
                 )
             self.assertEqual(rc_txt, 0)
             out_txt = buf_txt.getvalue()
             self.assertIn("自动择优建议", out_txt)
             self.assertIn("多因子研判", out_txt)
+            self.assertIn("五维24因子多面体汇总", out_txt)
+            self.assertIn("五方逐利资本博弈沙盘", out_txt)
+            self.assertIn("四步因果决策链", out_txt)
             self.assertIn("明日市场各方心理推演", out_txt)
 
 
@@ -630,64 +669,176 @@ class TestRealtimeAndFactors(unittest.TestCase):
             self.assertAlmostEqual(cached_q["QQQ"]["price"], 512.34, places=2)
             self.assertFalse(cached_q["QQQ"]["is_realtime"])
 
+    def test_load_macro_context_demo_deterministic_and_valid(self) -> None:
+        m1 = load_macro_context(source="demo")
+        m2 = load_macro_context(source="demo")
+        self.assertEqual(set(m1.keys()), set(MACRO_BAROMETER_SYMBOLS))
+        self.assertEqual(m1, m2)
+        for sym, series in m1.items():
+            self.assertGreaterEqual(len(series), 100, sym)
+            self.assertEqual(detect_anomalies(series), [], sym)
+
     def test_evaluate_comprehensive_impact_bounds_and_uncertainty_tightening(self) -> None:
         univ = load_universe(["QQQ", "SPY", "GLD", "TLT"], source="demo")
         univ_bars = {k: v["bars"] for k, v in univ.items()}
+        macro_bars = load_macro_context(source="demo")
+
         calm_bars = [
             {
-                "date": f"2026-09-{(i % 28) + 1:02d}",
+                "date": f"2026-{(i // 28) + 1:02d}-{(i % 28) + 1:02d}",
                 "open": 100.0 + i * 0.25,
                 "high": 100.3 + i * 0.25,
                 "low": 99.8 + i * 0.25,
                 "close": 100.2 + i * 0.25,
                 "volume": 1_000_000.0,
             }
-            for i in range(70)
+            for i in range(120)
         ]
-        res_calm = evaluate_comprehensive_impact(calm_bars, universe_bars=univ_bars)
+        res_calm = evaluate_comprehensive_impact(
+            calm_bars,
+            universe_bars=univ_bars,
+            macro_bars=macro_bars,
+            sector_id="us_core",
+        )
         self.assertGreaterEqual(res_calm["composite_score"], -1.0)
         self.assertLessEqual(res_calm["composite_score"], 1.0)
         self.assertGreaterEqual(res_calm["uncertainty"], 0.0)
         self.assertLessEqual(res_calm["uncertainty"], 1.0)
         self.assertGreaterEqual(res_calm["position_multiplier"], 0.35)
         self.assertLessEqual(res_calm["position_multiplier"], 1.0)
-        self.assertEqual(len(res_calm["factors"]), 6)
-        expected_ids = {
-            "trend_momentum",
-            "volatility_uncertainty",
-            "volume_flow",
-            "mean_reversion_crowding",
-            "cross_asset_macro",
-            "realtime_pulse",
-        }
+        self.assertEqual(len(res_calm["factors"]), 24)
+        self.assertEqual(len(res_calm["dimensions_summary"]), 5)
+        expected_ids = {f[0] for f in FACTOR_REGISTRY}
         self.assertEqual({f["id"] for f in res_calm["factors"]}, expected_ids)
         for fac in res_calm["factors"]:
             self.assertGreaterEqual(fac["score"], -1.0)
             self.assertLessEqual(fac["score"], 1.0)
+            self.assertGreaterEqual(fac["effectiveness"], 0.0)
+            self.assertLessEqual(fac["effectiveness"], 1.0)
             self.assertIn(fac["impact_label"], {"正面支撑", "中性观望", "负面拖累"})
             self.assertTrue(fac["plain_reason"])
+
+        # Historical analogue on full demo bars returns structured matches + explanation
+        demo_qqq = generate_demo_bars("QQQ", days=300)
+        res_demo = evaluate_comprehensive_impact(
+            demo_qqq,
+            universe_bars=univ_bars,
+            macro_bars=macro_bars,
+            sector_id="us_core",
+        )
+        analogue = res_demo["historical_analogue"]
+        self.assertGreaterEqual(len(analogue["matches"]), 2)
+        self.assertTrue(analogue["summary_plain"])
+        self.assertTrue(analogue["why_this_time_differs"])
+
+        # Inject extreme shock & volatility on latest bar -> weak_signal_amplified triggers & multiplier tightens
+        shock_bars = copy.deepcopy(calm_bars)
+        prev_c = shock_bars[-2]["close"]
+        shock_bars[-1] = {
+            "date": shock_bars[-1]["date"],
+            "open": round(prev_c * 0.92, 4),
+            "high": round(prev_c * 0.94, 4),
+            "low": round(prev_c * 0.85, 4),
+            "close": round(prev_c * 0.87, 4),
+            "volume": 5_500_000.0,
+        }
+        res_shock = evaluate_comprehensive_impact(
+            shock_bars,
+            universe_bars=univ_bars,
+            macro_bars=macro_bars,
+            sector_id="us_core",
+        )
+        amplified_ids = [f["id"] for f in res_shock["factors"] if f["weak_signal_amplified"]]
+        self.assertGreaterEqual(len(amplified_ids), 1)
+        self.assertGreaterEqual(len(res_shock["latent_alerts"]), 1)
 
         # High-volatility & conflicting drop should increase uncertainty and tighten multiplier
         volatile_bars = []
         price = 120.0
-        for i in range(70):
+        for i in range(120):
             swing = 0.045 if i % 2 == 0 else -0.055
             prev_p = price
             price = max(20.0, price * (1.0 + swing))
             volatile_bars.append(
                 {
-                    "date": f"2026-09-{(i % 28) + 1:02d}",
+                    "date": f"2026-{(i // 28) + 1:02d}-{(i % 28) + 1:02d}",
                     "open": round(prev_p * 1.01, 4),
                     "high": round(max(prev_p, price) * 1.03, 4),
                     "low": round(min(prev_p, price) * 0.96, 4),
                     "close": round(price, 4),
-                    "volume": 2_500_000.0 if i > 60 else 1_000_000.0,
+                    "volume": 2_500_000.0 if i > 100 else 1_000_000.0,
                 }
             )
-        res_vol = evaluate_comprehensive_impact(volatile_bars, universe_bars=univ_bars)
+        res_vol = evaluate_comprehensive_impact(
+            volatile_bars,
+            universe_bars=univ_bars,
+            macro_bars=macro_bars,
+            sector_id="us_core",
+        )
         self.assertGreater(res_vol["uncertainty"], res_calm["uncertainty"])
         self.assertLess(res_vol["position_multiplier"], res_calm["position_multiplier"])
         self.assertGreaterEqual(res_vol["position_multiplier"], 0.35)
+
+    def test_external_events_affect_factor_24_transparently(self) -> None:
+        bars = generate_demo_bars("QQQ", days=200)
+        macro_bars = load_macro_context(source="demo")
+
+        res_none = evaluate_comprehensive_impact(bars, macro_bars=macro_bars, external_events=None)
+        res_tariff = evaluate_comprehensive_impact(
+            bars, macro_bars=macro_bars, external_events=["tariff_geopolitics"]
+        )
+        res_ai = evaluate_comprehensive_impact(
+            bars, macro_bars=macro_bars, external_events=["ai_tech_breakthrough"]
+        )
+        f_none = next(f for f in res_none["factors"] if f["id"] == "external_macro_events")
+        f_tariff = next(f for f in res_tariff["factors"] if f["id"] == "external_macro_events")
+        f_ai = next(f for f in res_ai["factors"] if f["id"] == "external_macro_events")
+
+        self.assertEqual(f_none["score"], 0.0)
+        self.assertLess(f_tariff["score"], 0.0)
+        self.assertIn("关税", f_tariff["plain_reason"])
+        self.assertGreater(f_ai["score"], 0.0)
+        self.assertIn("AI", f_ai["plain_reason"])
+
+    def test_simulate_capital_game_five_parties_and_bounds(self) -> None:
+        bars = generate_demo_bars("513100.SS", days=200)
+        univ = load_universe(["513100.SS", "518880.SS", "511010.SS"], source="demo")
+        univ_bars = {k: v["bars"] for k, v in univ.items()}
+        macro_bars = load_macro_context(source="demo")
+        impact = evaluate_comprehensive_impact(
+            bars,
+            universe_bars=univ_bars,
+            macro_bars=macro_bars,
+            sector_id="cn_etf",
+        )
+        sandbox = simulate_capital_game(
+            bars,
+            impact,
+            sector_id="cn_etf",
+            universe_bars=univ_bars,
+        )
+        self.assertEqual(len(sandbox["participants"]), 5)
+        expected_party_ids = {
+            "global_institutions",
+            "domestic_arbitrage",
+            "momentum_hot_money",
+            "retail_investors",
+            "safe_haven_capital",
+        }
+        self.assertEqual({p["id"] for p in sandbox["participants"]}, expected_party_ids)
+        for p in sandbox["participants"]:
+            self.assertIn(p["stance"], {"偏多", "偏空", "分歧", "观望"})
+            self.assertGreaterEqual(p["bias_score"], -1.0)
+            self.assertLessEqual(p["bias_score"], 1.0)
+            self.assertTrue(p["thinking"])
+            self.assertTrue(p["likely_next_move"])
+        self.assertIn(
+            sandbox["overall_mood"],
+            {"顺势共振", "高位派发陷阱", "恐慌错杀博弈", "多空拉锯消耗", "冷清观望"},
+        )
+        self.assertTrue(sandbox["equilibrium_summary"])
+        self.assertGreaterEqual(sandbox["position_multiplier"], 0.45)
+        self.assertLessEqual(sandbox["position_multiplier"], 1.0)
 
 
 if __name__ == "__main__":

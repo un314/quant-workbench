@@ -10,17 +10,18 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, urlparse
 
-from .advisor import SECTOR_PRESETS, auto_recommend_for_sector
+from .advisor import SECTOR_PRESETS, _build_macro_snapshot, auto_recommend_for_sector
 from .audit import correlation_matrix, walk_forward_audit
 from .backtest import (
     build_today_action_plan,
     run_dual_momentum_backtest,
     run_trend_ma_backtest,
 )
-from .data import fetch_realtime_quotes, load_bars, load_universe
+from .data import fetch_realtime_quotes, load_bars, load_macro_context, load_universe
 from .factors import evaluate_comprehensive_impact
 from .paper import PaperLedger
 from .risk import RiskConfig, evaluate_risk_gate
+from .sandbox import simulate_capital_game
 
 DEFAULT_SYMBOLS = ("QQQ", "SPY", "GLD", "TLT")
 
@@ -78,6 +79,19 @@ def _parse_symbols(raw: str | None, fallback_symbol: str) -> list[str]:
             seen.add(sym)
             unique.append(sym)
     return unique[:12]
+
+
+def _parse_events(raw: str | None) -> list[str]:
+    if not raw:
+        return []
+    seen: set[str] = set()
+    events: list[str] = []
+    for item in raw.split(","):
+        ev = item.strip().lower()
+        if ev and ev not in seen:
+            seen.add(ev)
+            events.append(ev)
+    return events[:10]
 
 
 def _pick(mapping: dict[str, Any], *keys: str, default: Any = None) -> Any:
@@ -318,6 +332,7 @@ class QuantRequestHandler(BaseHTTPRequestHandler):
         if fast_window >= slow_window:
             slow_window = fast_window + 5
         include_realtime = _safe_bool(qget("realtime"), False)
+        external_events = _parse_events(qget("events"))
         use_rt = include_realtime and source not in {"demo", "cache"}
         rt_source = "demo" if source == "demo" else ("cache" if (source == "cache" or not include_realtime) else "auto")
 
@@ -327,6 +342,12 @@ class QuantRequestHandler(BaseHTTPRequestHandler):
             cache_db=self.server.db_path,
             include_realtime=use_rt,
         )
+        macro_bars = load_macro_context(
+            source=source,
+            cache_db=self.server.db_path,
+            include_realtime=use_rt,
+        )
+        macro_snapshot = _build_macro_snapshot(macro_bars)
         universe_bars: dict[str, list[dict[str, Any]]] = {
             sym: payload.get("bars", []) for sym, payload in universe_payloads.items()
         }
@@ -432,10 +453,21 @@ class QuantRequestHandler(BaseHTTPRequestHandler):
             strategy=strategy,
             target_symbol=symbol,
         )
+        inferred_sector = "cn_etf" if symbol.endswith((".SS", ".SZ")) else "us_core"
         impact_model = evaluate_comprehensive_impact(
             primary_bars,
             universe_bars=universe_bars,
             realtime_quote=realtime_quotes.get(symbol),
+            macro_bars=macro_bars,
+            external_events=external_events,
+            sector_id=inferred_sector,
+        )
+        capital_sandbox = simulate_capital_game(
+            primary_bars,
+            impact_model,
+            sector_id=inferred_sector,
+            realtime_quote=realtime_quotes.get(symbol),
+            universe_bars=universe_bars,
         )
 
         payload = {
@@ -451,6 +483,7 @@ class QuantRequestHandler(BaseHTTPRequestHandler):
                 "fast": fast_window,
                 "slow": slow_window,
                 "realtime": include_realtime,
+                "external_events": external_events,
             },
             "bars": primary_bars,
             "anomalies": anomalies,
@@ -462,6 +495,8 @@ class QuantRequestHandler(BaseHTTPRequestHandler):
             "risk": normalized_risk,
             "action_plan": action_plan,
             "impact_model": impact_model,
+            "capital_sandbox": capital_sandbox,
+            "macro_snapshot": macro_snapshot,
             "realtime_quotes": realtime_quotes,
         }
         self._send_json(HTTPStatus.OK, payload)
@@ -530,6 +565,7 @@ class QuantRequestHandler(BaseHTTPRequestHandler):
         capital = _safe_float(qget("capital"), 1000.0, min_val=10.0, max_val=1e9)
         min_fee = _safe_float(qget("min_fee"), 0.0, min_val=0.0, max_val=1000.0)
         include_realtime = _safe_bool(qget("realtime"), default=(source not in {"demo", "cache"}))
+        external_events = _parse_events(qget("events"))
 
         payload = auto_recommend_for_sector(
             sector_id=sector,
@@ -539,6 +575,7 @@ class QuantRequestHandler(BaseHTTPRequestHandler):
             cache_db=self.server.db_path,
             base_dir=self.server.base_dir,
             include_realtime=include_realtime,
+            external_events=external_events,
         )
         self._send_json(HTTPStatus.OK, payload)
 

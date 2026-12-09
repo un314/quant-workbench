@@ -186,6 +186,7 @@ def _cmd_paper_status(args: argparse.Namespace) -> int:
 
 
 def _cmd_advise(args: argparse.Namespace) -> int:
+    events = [e.strip().lower() for e in (args.events or "").split(",") if e.strip()]
     result = auto_recommend_for_sector(
         sector_id=args.sector,
         capital=args.capital,
@@ -193,6 +194,7 @@ def _cmd_advise(args: argparse.Namespace) -> int:
         source=args.source,
         cache_db=args.db,
         base_dir=args.base_dir,
+        external_events=events,
     )
     if args.json:
         print(json.dumps(result, ensure_ascii=False, indent=2))
@@ -200,32 +202,64 @@ def _cmd_advise(args: argparse.Namespace) -> int:
 
     fp = result["final_plan"]
     crowd = result["crowd_simulation"]
+    impact = result.get("impact_model")
+    sandbox = result.get("capital_sandbox")
+    chain = result.get("decision_chain") or []
+
     print(f"=== 自动择优建议：{fp['sector_name']} ({result['source']}) ===")
     print(f"数据截止   : {fp['as_of_date']}")
     print(f"胜出方案   : {fp['chosen_strategy_name']}")
     print(f"当前走势   : {fp['trend_label']}")
-    print(f"明日建议   : {fp['action_label']} · {fp['target_symbol']} (最新价 {fp['latest_price']})")
-    print(f"参考金额   : {fp['suggested_amount']:.2f} (约 {fp['suggested_shares']:.2f} 份/股)")
+    print(f"明日建议   : {fp['action_direction']} ({fp['action_label']}) · {fp['target_symbol']} (最新价 {fp['latest_price']})")
+    print(f"参考金额   : {fp['suggested_amount']:.2f} (约 {fp['suggested_shares']:.2f} 份/股，仓位 {fp['position_pct'] * 100:.1f}%)")
     sl_str = f"{fp['stop_loss_price']}" if fp["stop_loss_price"] is not None else "无需设置"
     print(f"硬止损价   : {sl_str}")
+    print(f"失效边界   : {fp.get('invalidation_condition', '')}")
     print(f"明日情绪   : {crowd['crowd_heat']} (仓位系数 {int(round(crowd['position_multiplier'] * 100))}%)")
-    impact = result.get("impact_model")
     if impact:
         print(
             f"多因子研判 : {impact['regime_label']} "
             f"(综合分 {impact['composite_score']:+.2f} | 不确定性 {impact['uncertainty'] * 100:.0f}% | "
             f"仓位系数 {int(round(impact['position_multiplier'] * 100))}%)"
         )
+    if sandbox:
+        print(
+            f"五方博弈   : {sandbox['overall_mood']} "
+            f"(博弈仓位系数 {int(round(sandbox['position_multiplier'] * 100))}%)"
+        )
+        if sandbox.get("trap_warning"):
+            print(f"陷阱预警   : {sandbox['trap_warning']}")
     print(f"择优原因   : {fp['why_this_strategy']}")
     print(f"情绪微调   : {fp['crowd_adjustment_note']}")
     if impact:
         print(f"因子结论   : {impact['summary_plain']}")
-        print("\n--- 六因子综合评估明细 ---")
-        for fac in impact["factors"]:
+        print("\n--- 五维24因子多面体汇总 ---")
+        for dim in impact.get("dimensions_summary", []):
             print(
-                f"  [{fac['impact_label']}] {fac['name']} "
-                f"(得分 {fac['score']:+.2f}, 权重 {fac['weight']:.0%}): {fac['plain_reason']}"
+                f"  [{dim['impact_label']}] {dim['name']} "
+                f"(得分 {dim['score']:+.2f}, 有效权重 {dim['effective_weight']:.1%}, 因子数 {dim['factor_count']})"
             )
+        alerts = impact.get("latent_alerts") or []
+        if alerts:
+            print("\n--- 潜在弱信号非线性放大预警 ---")
+            for al in alerts:
+                print(f"  [!] {al['name']} ({al['dimension']}, Z={al['z_score']:+.2f}): {al['reason']}")
+        analogue = impact.get("historical_analogue")
+        if analogue:
+            print(f"\n历史相似状态 : {analogue['summary_plain']}")
+            print(f"差异警示     : {analogue['why_this_time_differs']}")
+    if sandbox:
+        print("\n--- 五方逐利资本博弈沙盘 ---")
+        for p in sandbox.get("participants", []):
+            print(
+                f"  [{p['stance']}] {p['name']} (倾向 {p['bias_score']:+.2f})："
+                f"{p['thinking']} -> 动作：{p['likely_next_move']}"
+            )
+        print(f"  均衡结论：{sandbox['equilibrium_summary']}")
+    if chain:
+        print("\n--- 四步因果决策链 ---")
+        for step in chain:
+            print(f"  {step['title']}：{step['summary']}")
     print("\n--- 明日市场各方心理推演 ---")
     for part in crowd["participants"]:
         print(f"  [{part['group']}] {part['stance']}：{part['likely_move']}")
@@ -347,6 +381,11 @@ def build_parser() -> argparse.ArgumentParser:
     p_ad.add_argument("--capital", type=float, default=1000.0)
     p_ad.add_argument("--min-fee", type=float, default=0.0)
     p_ad.add_argument("--source", choices=["auto", "demo", "cache", "yahoo"], default="auto")
+    p_ad.add_argument(
+        "--events",
+        default="",
+        help="Comma-separated external event flags (e.g. fed_rate_window,tariff_geopolitics,ai_tech_breakthrough,earnings_peak)",
+    )
     p_ad.add_argument("--db", default="data/quant.db")
     p_ad.add_argument("--base-dir", default=".")
     p_ad.add_argument("--json", action="store_true")

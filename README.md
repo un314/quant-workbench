@@ -1,4 +1,4 @@
-# Quant Workbench — Personal Quantitative Trend Research System (v0.4)
+# Quant Workbench — Personal Quantitative Trend Research System (v0.5)
 
 A lightweight, **100% pure Python 3.15 stdlib** quantitative trend research workbench with zero third-party `pip` dependencies (**strictly Paper-Only** — simulated research and paper ledger only, no live order routing). Built around strict zero-look-ahead execution, realistic small-capital fee modeling, anti-overfitting walk-forward auditing, hard-coded risk gates, and SQLite WAL persistence.
 
@@ -12,6 +12,13 @@ A lightweight, **100% pure Python 3.15 stdlib** quantitative trend research work
    - Antonacci-style cross-asset Dual Momentum rotation (`dual_momentum`) with hysteresis buffer.
    - Strict chronological Walk-Forward train/test split, OLS Alpha/Beta decomposition, Quarter-Kelly sizing, Bonferroni multiple-testing alerts, and pairwise Correlation Matrix ("伪分散提醒" for `|r| >= 0.75`).
 5. **Hard-Coded Risk Gate**: Physical `KILL` file halt, max drawdown circuit breaker, consecutive-loss cooloff, and hard position cap (`Python strictly tightens, never loosens`).
+
+## What's New in v0.5 (4-Stage Rational Decision Architecture)
+
+- **24-Factor 5-Dimension Polyhedron Engine** (`src/quant_workbench/factors.py` — `evaluate_comprehensive_impact`): Expands impact evaluation across 5 dimensions (price trend structure, volatility/uncertainty, volume microstructure, cross-asset global macro barometers, and market structure/exogenous events), with effectiveness pruning (`pruned_low_utility_count`), nonlinear weak-signal amplification (`latent_alerts`), and **Historical Regime Analogue** (`historical_analogue` with `why_this_time_differs`).
+- **5-Party Profit-Seeking Capital Game Sandbox** (`src/quant_workbench/sandbox.py` — `simulate_capital_game`): Infers strictly from real bars and 24-factor cues how 5 distinct capital camps (global institutions, domestic ETF arbitrage, momentum hot money, retail FOMO/panic, safe-haven long money) reason, surfaces `trap_warning`, and strictly tightens `position_multiplier`.
+- **External Event Toggles & Global Macro Barometer**: Optional exogenous scenarios (`fed_rate_window`, `tariff_geopolitics`, `ai_tech_breakthrough`, `earnings_peak`) via `--events` / `?events=` plus live/cached `macro_snapshot` (`^VIX`, `TLT`, `UUP`, `GLD`, `SMH`, `XLE`).
+- **4-Stage Causal Decision Chain & Invalidation Boundaries** (`src/quant_workbench/advisor.py` — `final_plan`, `decision_chain`): Transparently traces `1. 实时与宏观数据 → 2. 24因子多面体 → 3. 五方资本博弈 → 4. 最终策略`, displaying explicit `action_direction`, `position_pct`, and `invalidation_condition` on the local HTTP dashboard (`web/index.html`).
 
 ## What's New in v0.4 (Paper-Only Research & Dashboard)
 
@@ -59,8 +66,9 @@ py -m pytest -v
 - `src/quant_workbench/data.py`: Yahoo Finance v8 chart fetcher, real-time quote fetchers (`fetch_realtime_quote`, `fetch_realtime_quotes` via Tencent/Eastmoney/Yahoo), SQLite WAL bar & quote cache, deterministic offline demo generator, anomaly detector, and cross-market date alignment.
 - `src/quant_workbench/backtest.py`: Zero-look-ahead `trend_ma` and `dual_momentum` engines, plus `build_today_action_plan`.
 - `src/quant_workbench/audit.py`: `compute_alpha_beta`, `compute_kelly`, `walk_forward_audit`, and `correlation_matrix`.
-- `src/quant_workbench/factors.py`: 6-factor comprehensive impact model (`evaluate_comprehensive_impact`).
-- `src/quant_workbench/advisor.py`: Sector OOS auto-selector (`auto_recommend_for_sector`), `SECTOR_PRESETS`, and `simulate_tomorrow_crowd`.
+- `src/quant_workbench/factors.py`: 24-factor 5-dimension polyhedron impact model (`evaluate_comprehensive_impact`), weak-signal alerts, and historical regime analogue.
+- `src/quant_workbench/sandbox.py`: 5-party profit-seeking capital game sandbox (`simulate_capital_game`).
+- `src/quant_workbench/advisor.py`: Sector OOS auto-selector (`auto_recommend_for_sector`), `SECTOR_PRESETS`, 4-stage `decision_chain`, and `simulate_tomorrow_crowd`.
 - `src/quant_workbench/risk.py`: `RiskConfig` and `evaluate_risk_gate`.
 - `src/quant_workbench/paper.py`: `PaperLedger` SQLite WAL simulated account & order journal (Paper-Only).
 - `src/quant_workbench/server.py` & `web/index.html`: Local-only HTTP dashboard server and frontend UI.
