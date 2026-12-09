@@ -1,5 +1,7 @@
 # Quant Workbench — Personal Quantitative Trend Research System (v0.5)
 
+**English** | [简体中文](README.zh-CN.md)
+
 A lightweight, **100% pure Python 3.15 stdlib** quantitative trend research workbench with zero third-party `pip` dependencies (**strictly Paper-Only** — simulated research and paper ledger only, no live order routing). Built around strict zero-look-ahead execution, realistic small-capital fee modeling, anti-overfitting walk-forward auditing, hard-coded risk gates, and SQLite WAL persistence.
 
 ## Core Design Principles
@@ -19,6 +21,8 @@ A lightweight, **100% pure Python 3.15 stdlib** quantitative trend research work
 - **5-Party Profit-Seeking Capital Game Sandbox** (`src/quant_workbench/sandbox.py` — `simulate_capital_game`): Infers strictly from real bars and 24-factor cues how 5 distinct capital camps (global institutions, domestic ETF arbitrage, momentum hot money, retail FOMO/panic, safe-haven long money) reason, surfaces `trap_warning`, and strictly tightens `position_multiplier`.
 - **External Event Toggles & Global Macro Barometer**: Optional exogenous scenarios (`fed_rate_window`, `tariff_geopolitics`, `ai_tech_breakthrough`, `earnings_peak`) via `--events` / `?events=` plus live/cached `macro_snapshot` (`^VIX`, `TLT`, `UUP`, `GLD`, `SMH`, `XLE`).
 - **4-Stage Causal Decision Chain & Invalidation Boundaries** (`src/quant_workbench/advisor.py` — `final_plan`, `decision_chain`): Transparently traces `1. 实时与宏观数据 → 2. 24因子多面体 → 3. 五方资本博弈 → 4. 最终策略`, displaying explicit `action_direction`, `position_pct`, and `invalidation_condition` on the local HTTP dashboard (`web/index.html`).
+- **Scheme A Minimalist Dual-Theme UI** (`web/index.html`): Financial terminal layout with persisted dark/light dual-theme toggle (`localStorage["qt-theme"]`) and interactive TradingView `lightweight-charts`.
+- **24-Factor Cross-Sector Effectiveness Audit** (`scripts/factor_audit.py`): Deterministic, read-only SQLite stress test over rolling history that reports Pearson/Rank IC, directional hit rate, extreme (`|z| >= 2`) post-trigger forward drawdown gap, and the 24×24 pairwise redundancy matrix (`|r| >= 0.75`).
 
 ## What's New in v0.4 (Paper-Only Research & Dashboard)
 
@@ -57,6 +61,9 @@ py cli.py advise --sector cn_etf
 # Launch local-only HTTP dashboard (http://127.0.0.1:8765)
 py cli.py serve --port 8765
 
+# Run read-only 24-factor cross-sector effectiveness audit
+py scripts/factor_audit.py --step 5 --out reports/factor_audit.json
+
 # Run full test suite
 py -m pytest -v
 ```
@@ -71,7 +78,8 @@ py -m pytest -v
 - `src/quant_workbench/advisor.py`: Sector OOS auto-selector (`auto_recommend_for_sector`), `SECTOR_PRESETS`, 4-stage `decision_chain`, and `simulate_tomorrow_crowd`.
 - `src/quant_workbench/risk.py`: `RiskConfig` and `evaluate_risk_gate`.
 - `src/quant_workbench/paper.py`: `PaperLedger` SQLite WAL simulated account & order journal (Paper-Only).
-- `src/quant_workbench/server.py` & `web/index.html`: Local-only HTTP dashboard server and frontend UI.
+- `src/quant_workbench/server.py` & `web/index.html`: Local-only HTTP dashboard server and Scheme A minimalist light/dark dual-theme financial terminal UI.
+- `scripts/factor_audit.py`: Deterministic, read-only SQLite 24-factor cross-sector effectiveness audit (Pearson/Rank IC, hit rate, extreme `|z| >= 2` drawdown gap, and 24×24 correlation redundancy).
 - `cli.py`: Command-line entry point (`backtest`, `audit`, `risk-check`, `paper-status`, `advise`, `realtime`, `serve`).
 
 ## License
