@@ -4,30 +4,75 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>个人量化趋势研究工作台 — Paper-Only</title>
+  <script>
+    (function () {
+      try {
+        if (localStorage.getItem("qt-theme") === "light") {
+          document.documentElement.setAttribute("data-theme", "light");
+        }
+      } catch (_) {}
+    })();
+  </script>
   <script src="https://unpkg.com/lightweight-charts@4.2.1/dist/lightweight-charts.standalone.production.js" defer></script>
   <style>
     :root {
-      --bg: #0b0e14;
-      --surface: #121722;
-      --surface-2: #182030;
-      --border: #232d42;
-      --border-soft: rgba(148, 163, 184, 0.12);
-      --text: #f1f5f9;
-      --text-2: #94a3b8;
-      --text-3: #64748b;
+      --bg: #0b0d10;
+      --surface: #12151a;
+      --surface-2: #181c23;
+      --border: rgba(255, 255, 255, 0.08);
+      --border-strong: rgba(255, 255, 255, 0.16);
+      --text: #f3f4f6;
+      --text-2: #9ca3af;
+      --text-3: #6b7280;
       --accent: #3b82f6;
-      --accent-soft: rgba(59, 130, 246, 0.14);
-      --cyan: #38bdf8;
+      --accent-soft: rgba(59, 130, 246, 0.12);
+      --accent-line: rgba(59, 130, 246, 0.32);
       --green: #10b981;
-      --green-soft: rgba(16, 185, 129, 0.14);
+      --green-soft: rgba(16, 185, 129, 0.10);
+      --green-line: rgba(16, 185, 129, 0.30);
       --red: #ef4444;
-      --red-soft: rgba(239, 68, 68, 0.14);
-      --amber: #f59e0b;
-      --amber-soft: rgba(245, 158, 11, 0.14);
-      --radius: 12px;
+      --red-soft: rgba(239, 68, 68, 0.10);
+      --red-line: rgba(239, 68, 68, 0.30);
+      --amber: #d97706;
+      --amber-soft: rgba(217, 119, 6, 0.10);
+      --amber-line: rgba(217, 119, 6, 0.30);
+      --chart-bg: #12151a;
+      --chart-grid: rgba(255, 255, 255, 0.05);
+      --chart-border: rgba(255, 255, 255, 0.10);
+      --chart-accent-fill: rgba(59, 130, 246, 0.16);
+      --chart-accent-fill-0: rgba(59, 130, 246, 0);
+      --radius: 10px;
       --radius-sm: 8px;
       --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
       --font-mono: ui-monospace, "SF Mono", "Cascadia Code", Consolas, monospace;
+    }
+
+    :root[data-theme="light"] {
+      --bg: #f7f7f5;
+      --surface: #ffffff;
+      --surface-2: #f2f2ef;
+      --border: rgba(15, 23, 42, 0.08);
+      --border-strong: rgba(15, 23, 42, 0.16);
+      --text: #111827;
+      --text-2: #4b5563;
+      --text-3: #6b7280;
+      --accent: #2563eb;
+      --accent-soft: rgba(37, 99, 235, 0.10);
+      --accent-line: rgba(37, 99, 235, 0.30);
+      --green: #059669;
+      --green-soft: rgba(5, 150, 105, 0.10);
+      --green-line: rgba(5, 150, 105, 0.28);
+      --red: #dc2626;
+      --red-soft: rgba(220, 38, 38, 0.08);
+      --red-line: rgba(220, 38, 38, 0.26);
+      --amber: #b45309;
+      --amber-soft: rgba(180, 83, 9, 0.08);
+      --amber-line: rgba(180, 83, 9, 0.26);
+      --chart-bg: #ffffff;
+      --chart-grid: rgba(15, 23, 42, 0.05);
+      --chart-border: rgba(15, 23, 42, 0.10);
+      --chart-accent-fill: rgba(37, 99, 235, 0.12);
+      --chart-accent-fill-0: rgba(37, 99, 235, 0);
     }
 
     * { box-sizing: border-box; }
@@ -39,937 +84,298 @@
       color: var(--text);
       font-family: var(--font-sans);
       font-size: 14px;
-      line-height: 1.5;
+      line-height: 1.55;
+      font-variant-numeric: tabular-nums;
       -webkit-font-smoothing: antialiased;
       overflow-x: hidden;
     }
 
-    .num {
-      font-family: var(--font-mono);
-      font-variant-numeric: tabular-nums;
-    }
+    .num { font-family: var(--font-mono); }
 
     .app {
-      max-width: 1440px;
+      max-width: 1280px;
       margin: 0 auto;
-      padding: 18px 20px 40px;
+      padding: 22px 24px 56px;
     }
 
-    /* Header */
+    /* ---------- Top bar ---------- */
     .topbar {
       display: flex;
-      flex-wrap: wrap;
       align-items: center;
-      justify-content: space-between;
-      gap: 12px;
+      gap: 20px;
+      flex-wrap: wrap;
       padding-bottom: 16px;
       border-bottom: 1px solid var(--border);
-      margin-bottom: 16px;
+      margin-bottom: 22px;
     }
 
     .brand {
       display: flex;
       align-items: center;
-      gap: 12px;
+      gap: 10px;
       min-width: 0;
-    }
-
-    .brand-logo {
-      width: 36px;
-      height: 36px;
-      border-radius: 10px;
-      background: linear-gradient(135deg, #2563eb, #0ea5e9);
-      display: grid;
-      place-items: center;
-      font-weight: 700;
-      font-size: 16px;
-      color: #fff;
-      flex-shrink: 0;
-      box-shadow: 0 4px 16px rgba(37, 99, 235, 0.35);
     }
 
     .brand-title {
-      font-size: 18px;
-      font-weight: 700;
+      font-size: 16px;
+      font-weight: 650;
       letter-spacing: -0.01em;
       margin: 0;
+      white-space: nowrap;
     }
 
-    .brand-sub {
-      font-size: 12px;
+    .tag {
+      font-size: 11px;
+      color: var(--text-3);
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      padding: 1px 7px;
+      letter-spacing: 0.04em;
+      white-space: nowrap;
+    }
+
+    .sector-switch {
+      display: inline-flex;
+      align-items: stretch;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      overflow: hidden;
+      background: var(--surface);
+    }
+
+    .sector-btn {
+      padding: 7px 15px;
+      border: 0;
+      border-right: 1px solid var(--border);
+      background: transparent;
       color: var(--text-2);
-      margin: 2px 0 0;
+      font-family: inherit;
+      font-size: 13px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.15s ease, color 0.15s ease;
     }
 
-    .header-badges {
+    .sector-btn:last-child { border-right: 0; }
+    .sector-btn:hover:not(:disabled) { background: var(--surface-2); color: var(--text); }
+
+    .sector-btn.active {
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    .sector-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .topbar-actions {
+      margin-left: auto;
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: 12px;
       flex-wrap: wrap;
     }
 
-    .badge {
+    .mini-field {
       display: inline-flex;
       align-items: center;
       gap: 6px;
-      padding: 4px 10px;
-      border-radius: 999px;
       font-size: 12px;
-      font-weight: 600;
-      border: 1px solid var(--border);
-      background: var(--surface);
-      color: var(--text-2);
+      color: var(--text-3);
       white-space: nowrap;
     }
 
-    .badge.ok {
-      border-color: rgba(16, 185, 129, 0.35);
-      background: var(--green-soft);
-      color: #34d399;
-    }
-
-    .badge.warn {
-      border-color: rgba(245, 158, 11, 0.35);
-      background: var(--amber-soft);
-      color: #fbbf24;
-    }
-
-    .badge.danger {
-      border-color: rgba(239, 68, 68, 0.35);
-      background: var(--red-soft);
-      color: #f87171;
-    }
-
-    .badge.info {
-      border-color: rgba(59, 130, 246, 0.35);
-      background: var(--accent-soft);
-      color: #60a5fa;
-    }
-
-    .dot {
-      width: 7px;
-      height: 7px;
-      border-radius: 50%;
-      background: currentColor;
-    }
-
-    /* Controls Card */
-    .card {
+    .mini-field input,
+    .mini-field select {
+      height: 30px;
+      padding: 0 8px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
       background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 16px;
-      min-width: 0;
-    }
-
-    .card-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      margin-bottom: 12px;
-      flex-wrap: wrap;
-    }
-
-    .card-title {
-      font-size: 15px;
-      font-weight: 650;
-      margin: 0;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
-
-    .card-subtitle {
-      font-size: 12px;
-      color: var(--text-2);
-      margin: 0;
-    }
-
-    .controls-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-      gap: 12px;
-      align-items: end;
-    }
-
-    .field {
-      display: flex;
-      flex-direction: column;
-      gap: 5px;
-      min-width: 0;
-    }
-
-    .field label {
-      font-size: 12px;
-      color: var(--text-2);
-      font-weight: 500;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-
-    .field input,
-    .field select {
-      width: 100%;
-      height: 36px;
-      padding: 0 10px;
-      border-radius: var(--radius-sm);
-      border: 1px solid var(--border);
-      background: var(--surface-2);
       color: var(--text);
       font-family: inherit;
       font-size: 13px;
       outline: none;
-      transition: border-color 0.15s ease;
     }
 
-    .field input:focus,
-    .field select:focus {
-      border-color: var(--accent);
-    }
+    .mini-field input { width: 92px; }
+    .mini-field input:focus,
+    .mini-field select:focus { border-color: var(--accent); }
 
-    .field-check {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      height: 36px;
-      padding: 0 10px;
-      border-radius: var(--radius-sm);
-      border: 1px solid var(--border);
-      background: var(--surface-2);
-      cursor: pointer;
-      user-select: none;
-      font-size: 13px;
-      color: var(--text);
-    }
-
-    .field-check input {
-      width: 15px;
-      height: 15px;
-      accent-color: var(--accent);
-      margin: 0;
-      cursor: pointer;
-    }
-
-    .btn-primary {
-      height: 36px;
-      padding: 0 16px;
-      border: none;
-      border-radius: var(--radius-sm);
-      background: linear-gradient(135deg, #2563eb, #3b82f6);
-      color: #fff;
-      font-size: 13px;
-      font-weight: 600;
-      cursor: pointer;
+    /* ---------- Buttons ---------- */
+    .btn-primary,
+    .btn-secondary,
+    .btn-ghost {
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      gap: 8px;
-      transition: opacity 0.15s ease, transform 0.1s ease;
+      gap: 7px;
+      height: 32px;
+      padding: 0 14px;
+      border-radius: 7px;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 550;
+      cursor: pointer;
       white-space: nowrap;
+      transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
     }
 
-    .btn-primary:hover { opacity: 0.92; }
-    .btn-primary:active { transform: translateY(1px); }
-    .btn-primary:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn-primary {
+      border: 1px solid var(--accent);
+      background: var(--accent);
+      color: #ffffff;
+    }
 
-    .btn-tab {
-      padding: 5px 11px;
-      border-radius: 6px;
+    .btn-primary:hover:not(:disabled) { opacity: 0.92; }
+
+    .btn-secondary {
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--text);
+    }
+
+    .btn-secondary:hover:not(:disabled) { background: var(--surface-2); }
+
+    .btn-ghost {
       border: 1px solid var(--border);
       background: transparent;
       color: var(--text-2);
-      font-size: 12px;
-      font-weight: 500;
-      cursor: pointer;
-      transition: all 0.15s ease;
     }
 
-    .btn-tab.active {
-      background: var(--accent-soft);
-      border-color: rgba(59, 130, 246, 0.45);
-      color: #60a5fa;
-    }
+    .btn-ghost:hover:not(:disabled) { background: var(--surface-2); color: var(--text); }
 
-    .preset-bar {
-      display: flex;
+    .btn-primary:disabled,
+    .btn-secondary:disabled,
+    .btn-ghost:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    /* ---------- Badges (restrained) ---------- */
+    .badge {
+      display: inline-flex;
       align-items: center;
-      justify-content: space-between;
-      flex-wrap: wrap;
-      gap: 8px;
-      margin-bottom: 12px;
-      padding-bottom: 10px;
-      border-bottom: 1px solid var(--border-soft);
-    }
-
-    .preset-group {
-      display: flex;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 8px;
-    }
-
-    .preset-label {
-      font-size: 12px;
+      gap: 5px;
+      padding: 2px 8px;
+      border-radius: 5px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
       color: var(--text-2);
-      font-weight: 500;
+      font-size: 11.5px;
+      font-weight: 550;
+      white-space: nowrap;
     }
 
-    /* Banner */
-    .alert-banner {
-      margin-top: 12px;
-      padding: 10px 14px;
-      border-radius: var(--radius-sm);
-      font-size: 13px;
-      display: none;
-      align-items: center;
-      gap: 10px;
+    .badge.ok {
+      border-color: var(--green-line);
+      background: var(--green-soft);
+      color: var(--green);
     }
 
-    .alert-banner.show { display: flex; }
-    .alert-banner.error {
-      background: var(--red-soft);
-      border: 1px solid rgba(239, 68, 68, 0.35);
-      color: #fca5a5;
-    }
-    .alert-banner.warn {
+    .badge.warn {
+      border-color: var(--amber-line);
       background: var(--amber-soft);
-      border: 1px solid rgba(245, 158, 11, 0.35);
-      color: #fde68a;
+      color: var(--amber);
     }
 
-    /* KPI Grid */
-    .kpi-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
-      gap: 12px;
-      margin-top: 16px;
+    .badge.danger {
+      border-color: var(--red-line);
+      background: var(--red-soft);
+      color: var(--red);
     }
 
-    .kpi-card {
+    .badge.info {
+      border-color: var(--accent-line);
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+
+    .dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: currentColor;
+      flex-shrink: 0;
+    }
+
+    /* ---------- Panels ---------- */
+    .panel {
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: var(--radius);
-      padding: 14px 16px;
+      padding: 18px 22px;
       min-width: 0;
     }
 
-    .kpi-label {
-      font-size: 12px;
-      color: var(--text-2);
-      margin-bottom: 6px;
+    .hero {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 16px;
+    }
+
+    .panel-head {
       display: flex;
+      align-items: flex-start;
       justify-content: space-between;
-      align-items: center;
-      gap: 6px;
-    }
-
-    .kpi-value {
-      font-size: 22px;
-      font-weight: 700;
-      letter-spacing: -0.02em;
-      line-height: 1.2;
-    }
-
-    .kpi-sub {
-      font-size: 12px;
-      color: var(--text-3);
-      margin-top: 4px;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-
-    .pos { color: var(--green); }
-    .neg { color: var(--red); }
-    .warn-text { color: var(--amber); }
-
-    /* Main Grid */
-    .main-grid {
-      display: grid;
-      grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr);
-      gap: 16px;
-      margin-top: 16px;
-    }
-
-    .bottom-grid {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-      gap: 16px;
-      margin-top: 16px;
-    }
-
-    @media (max-width: 1080px) {
-      .main-grid, .bottom-grid {
-        grid-template-columns: 1fr;
-      }
-    }
-
-    /* Charts */
-    .chart-legend {
-      display: flex;
-      align-items: center;
       gap: 14px;
       flex-wrap: wrap;
-      font-size: 12px;
-      color: var(--text-2);
+      margin-bottom: 14px;
     }
 
-    .legend-item {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-    }
-
-    .legend-swatch {
-      width: 10px;
-      height: 10px;
-      border-radius: 3px;
-    }
-
-    .chart-box {
-      position: relative;
-      width: 100%;
-      height: 300px;
-      border-radius: var(--radius-sm);
-      background: #0e131d;
-      border: 1px solid var(--border-soft);
-      overflow: hidden;
-    }
-
-    .chart-box.secondary {
-      height: 230px;
-      margin-top: 12px;
-    }
-
-    .chart-canvas-fallback {
-      width: 100%;
-      height: 100%;
-      display: block;
-    }
-
-    /* Tables */
-    .table-wrap {
-      width: 100%;
-      overflow-x: auto;
-    }
-
-    table {
-      width: 100%;
-      border-collapse: collapse;
-      font-size: 13px;
-    }
-
-    th, td {
-      padding: 8px 10px;
-      text-align: left;
-      border-bottom: 1px solid var(--border-soft);
-      white-space: nowrap;
-    }
-
-    th {
-      color: var(--text-2);
-      font-weight: 600;
-      font-size: 12px;
-      background: rgba(255, 255, 255, 0.02);
-    }
-
-    tr:last-child td { border-bottom: none; }
-
-    /* Plain-language Audit Notes */
-    .notes-list {
+    .panel-head-left {
       display: flex;
-      flex-direction: column;
-      gap: 8px;
-      margin-top: 12px;
+      align-items: baseline;
+      gap: 10px;
+      flex-wrap: wrap;
     }
 
-    .note-item {
-      padding: 10px 12px;
-      border-radius: var(--radius-sm);
-      background: var(--surface-2);
-      border-left: 3px solid var(--accent);
-      font-size: 12.5px;
+    .panel-title {
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: 0.01em;
+      margin: 0;
       color: var(--text);
     }
 
-    .note-item.ok { border-left-color: var(--green); }
-    .note-item.warn { border-left-color: var(--amber); }
-    .note-item.danger { border-left-color: var(--red); }
-
-    .note-title {
-      font-weight: 600;
-      margin-bottom: 2px;
-      display: block;
-    }
-
-    .note-body {
-      color: var(--text-2);
-      line-height: 1.45;
-    }
-
-    /* Correlation Heatmap */
-    .heatmap-table th, .heatmap-table td {
-      text-align: center;
-      padding: 9px 8px;
-      border: 1px solid var(--bg);
-    }
-
-    .heatmap-cell {
-      font-family: var(--font-mono);
-      font-weight: 600;
-      font-size: 12px;
-      border-radius: 4px;
-    }
-
-    /* Risk Gate Items */
-    .risk-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-      gap: 10px;
-    }
-
-    .risk-item {
-      padding: 12px;
-      border-radius: var(--radius-sm);
-      background: var(--surface-2);
-      border: 1px solid var(--border-soft);
-    }
-
-    .risk-item-label {
-      font-size: 12px;
-      color: var(--text-2);
-      margin-bottom: 4px;
-    }
-
-    .risk-item-val {
-      font-size: 14px;
-      font-weight: 650;
-    }
-
-    .muted { color: var(--text-2); }
-
-    /* Action Plan Card */
-    .action-plan-card {
-      margin-top: 16px;
-      border-color: rgba(56, 189, 248, 0.35);
-      background: linear-gradient(180deg, rgba(24, 32, 48, 0.96), rgba(18, 23, 34, 0.98));
-    }
-
-    .action-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
-      gap: 10px;
-    }
-
-    .action-cell {
-      padding: 12px 14px;
-      border-radius: var(--radius-sm);
-      background: rgba(11, 14, 20, 0.55);
-      border: 1px solid var(--border-soft);
-      min-width: 0;
-    }
-
-    .action-cell-label {
-      font-size: 12px;
-      color: var(--text-2);
-      margin-bottom: 4px;
-    }
-
-    .action-cell-value {
-      font-size: 16px;
-      font-weight: 700;
-      line-height: 1.3;
-      color: var(--text);
-    }
-
-    .action-cell-sub {
+    .panel-sub {
       font-size: 12px;
       color: var(--text-3);
-      margin-top: 3px;
+      margin: 4px 0 0;
+      line-height: 1.5;
     }
 
-    .action-reason {
-      margin-top: 12px;
-      padding: 11px 14px;
-      border-radius: var(--radius-sm);
-      background: var(--surface-2);
-      border-left: 3px solid var(--cyan);
-      font-size: 13px;
-      color: var(--text);
-      line-height: 1.55;
+    .panel-head .panel-sub { margin: 4px 0 0; }
+
+    .badge-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
     }
 
-    .action-disclaimer {
-      margin-top: 10px;
-      padding: 8px 12px;
-      border-radius: var(--radius-sm);
-      background: var(--amber-soft);
-      border: 1px solid rgba(245, 158, 11, 0.28);
-      color: #fde68a;
-      font-size: 12px;
-      line-height: 1.45;
+    /* ---------- Realtime quote strip ---------- */
+    .realtime-status {
+      font-size: 11.5px;
+      color: var(--text-3);
     }
 
-    /* Beginner Sector Bar & Crowd Sandbox */
-    .sector-hero {
-      border-color: rgba(59, 130, 246, 0.35);
-      background: linear-gradient(180deg, rgba(24, 32, 48, 0.92), rgba(18, 23, 34, 0.98));
-      margin-bottom: 16px;
+    .realtime-status.error { color: var(--red); }
+
+    .realtime-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0;
+      border-top: 1px solid var(--border);
     }
 
-    .sector-buttons {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-      gap: 10px;
-      margin-bottom: 12px;
-    }
-
-    .sector-btn {
-      padding: 12px 14px;
-      border-radius: var(--radius-sm);
-      border: 1px solid var(--border);
-      background: var(--surface-2);
-      color: var(--text);
-      text-align: left;
-      cursor: pointer;
-      transition: all 0.15s ease;
+    .realtime-item {
+      flex: 1 1 160px;
+      min-width: 0;
+      padding: 12px 20px 6px;
+      border-left: 1px solid var(--border);
       display: flex;
       flex-direction: column;
       gap: 3px;
     }
 
-    .sector-btn:hover {
-      border-color: rgba(56, 189, 248, 0.55);
-      background: rgba(56, 189, 248, 0.08);
-    }
-
-    .sector-btn.active {
-      border-color: var(--cyan);
-      background: linear-gradient(135deg, rgba(37, 99, 235, 0.25), rgba(14, 165, 233, 0.18));
-      box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.25);
-    }
-
-    .sector-btn:disabled {
-      opacity: 0.6;
-      cursor: not-allowed;
-    }
-
-    .sector-btn-title {
-      font-size: 14px;
-      font-weight: 700;
-      color: var(--text);
-    }
-
-    .sector-btn-sub {
-      font-size: 12px;
-      color: var(--text-2);
-    }
-
-    .simple-inputs {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: end;
-      gap: 12px;
-    }
-
-    .simple-inputs .field {
-      min-width: 150px;
-      flex: 0 1 200px;
-    }
-
-    /* External Event Toggles */
-    .events-bar {
-      display: flex;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 8px;
-      margin-top: 12px;
-      padding-top: 10px;
-      border-top: 1px solid var(--border-soft);
-    }
-
-    .events-bar-label {
-      font-size: 12px;
-      color: var(--text-2);
-      font-weight: 600;
-      margin-right: 4px;
-    }
-
-    .event-toggle-btn {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      padding: 5px 11px;
-      border-radius: 999px;
-      border: 1px solid var(--border);
-      background: var(--surface-2);
-      color: var(--text-2);
-      font-size: 12px;
-      font-weight: 500;
-      cursor: pointer;
-      transition: all 0.15s ease;
-    }
-
-    .event-toggle-btn:hover:not(:disabled) {
-      border-color: rgba(245, 158, 11, 0.5);
-      color: var(--text);
-    }
-
-    .event-toggle-btn.active {
-      border-color: rgba(245, 158, 11, 0.65);
-      background: var(--amber-soft);
-      color: #fde68a;
-      box-shadow: 0 0 0 1px rgba(245, 158, 11, 0.2);
-    }
-
-    .event-toggle-btn:disabled {
-      opacity: 0.6;
-      cursor: not-allowed;
-    }
-
-    /* Macro Barometer Strip */
-    .macro-barometer {
-      margin-top: 10px;
-      padding-top: 10px;
-      border-top: 1px solid var(--border-soft);
-      display: flex;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 8px;
-    }
-
-    .macro-barometer-title {
-      font-size: 12px;
-      font-weight: 600;
-      color: var(--text-2);
-      margin-right: 2px;
-    }
-
-    .macro-pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      padding: 4px 10px;
-      border-radius: 999px;
-      background: rgba(15, 23, 42, 0.72);
-      border: 1px solid var(--border-soft);
-      font-size: 12px;
-      color: var(--text);
-    }
-
-    .macro-pill-sym {
-      font-weight: 600;
-      color: var(--text-2);
-    }
-
-    /* 4-Stage Decision Chain & Invalidation Box */
-    .invalidation-box {
-      margin-top: 12px;
-      padding: 10px 14px;
-      border-radius: var(--radius-sm);
-      background: rgba(239, 68, 68, 0.08);
-      border: 1px solid rgba(239, 68, 68, 0.32);
-      border-left: 3px solid var(--red);
-      font-size: 12.5px;
-      color: #fecaca;
-      line-height: 1.55;
-    }
-
-    .decision-chain-wrap {
-      margin-top: 14px;
-      padding-top: 12px;
-      border-top: 1px solid var(--border-soft);
-    }
-
-    .decision-chain-heading {
-      font-size: 12.5px;
-      font-weight: 650;
-      color: var(--text-2);
-      margin-bottom: 8px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      flex-wrap: wrap;
-      gap: 6px;
-    }
-
-    .decision-chain-grid {
-      display: grid;
-      grid-template-columns: repeat(4, minmax(0, 1fr));
-      gap: 10px;
-    }
-
-    @media (max-width: 1020px) {
-      .decision-chain-grid {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-      }
-    }
-
-    @media (max-width: 640px) {
-      .decision-chain-grid {
-        grid-template-columns: 1fr;
-      }
-    }
-
-    .chain-step {
-      position: relative;
-      padding: 10px 12px;
-      border-radius: var(--radius-sm);
-      background: rgba(11, 14, 20, 0.55);
-      border: 1px solid var(--border-soft);
-      display: flex;
-      flex-direction: column;
-      gap: 5px;
-    }
-
-    .chain-step-title {
-      font-size: 12.5px;
-      font-weight: 700;
-      color: var(--cyan);
-    }
-
-    .chain-step-summary {
-      font-size: 12px;
-      color: var(--text-2);
-      line-height: 1.5;
-    }
-
-    .crowd-card {
-      margin-top: 16px;
-      border-color: rgba(16, 185, 129, 0.28);
-    }
-
-    .sandbox-trap-banner {
-      margin-bottom: 12px;
-      padding: 10px 14px;
-      border-radius: var(--radius-sm);
-      background: rgba(239, 68, 68, 0.12);
-      border: 1px solid rgba(239, 68, 68, 0.42);
-      color: #fecaca;
-      font-size: 13px;
-      line-height: 1.5;
-      display: none;
-    }
-
-    .sandbox-trap-banner.show {
-      display: block;
-    }
-
-    .crowd-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
-      gap: 12px;
-    }
-
-    .crowd-item {
-      padding: 12px 14px;
-      border-radius: var(--radius-sm);
-      background: var(--surface-2);
-      border: 1px solid var(--border-soft);
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-    }
-
-    .crowd-item-head {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      flex-wrap: wrap;
-    }
-
-    .crowd-group {
-      font-size: 13.5px;
-      font-weight: 700;
-      color: var(--text);
-    }
-
-    .crowd-motive {
-      font-size: 11.5px;
-      color: var(--text-3);
-      line-height: 1.45;
-    }
-
-    .crowd-thinking {
-      font-size: 12.5px;
-      color: var(--text);
-      line-height: 1.5;
-    }
-
-    .crowd-move {
-      font-size: 12px;
-      color: #7dd3fc;
-      line-height: 1.45;
-      padding-top: 4px;
-      border-top: 1px dashed var(--border-soft);
-    }
-
-    /* Real-Time Quote Strip */
-    .realtime-strip-card {
-      margin-top: 12px;
-      padding: 12px 16px;
-      border-color: rgba(56, 189, 248, 0.25);
-    }
-
-    .realtime-controls {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      flex-wrap: wrap;
-    }
-
-    .realtime-status {
-      font-size: 12px;
-      color: var(--text-2);
-    }
-
-    .realtime-status.error {
-      color: #f87171;
-    }
-
-    .realtime-refresh-btn {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      padding: 6px 12px;
-      border-radius: var(--radius-sm);
-      border: 1px solid rgba(56, 189, 248, 0.45);
-      background: rgba(56, 189, 248, 0.12);
-      color: #7dd3fc;
-      font-size: 12.5px;
-      font-weight: 600;
-      cursor: pointer;
-      transition: all 0.15s ease;
-    }
-
-    .realtime-refresh-btn:hover:not(:disabled) {
-      background: rgba(56, 189, 248, 0.22);
-      border-color: var(--cyan);
-    }
-
-    .realtime-refresh-btn:disabled {
-      opacity: 0.6;
-      cursor: not-allowed;
-    }
-
-    .realtime-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(205px, 1fr));
-      gap: 10px;
-    }
-
-    .realtime-item {
-      padding: 10px 12px;
-      border-radius: var(--radius-sm);
-      background: var(--surface-2);
-      border: 1px solid var(--border-soft);
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
-    }
+    .realtime-item:first-child { border-left: 0; padding-left: 0; }
 
     .realtime-item-head {
       display: flex;
@@ -979,13 +385,14 @@
     }
 
     .realtime-sym {
-      font-size: 13px;
-      font-weight: 700;
-      color: var(--text);
+      font-size: 11.5px;
+      color: var(--text-2);
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
     }
+
+    .realtime-item .badge { padding: 0 6px; font-size: 10.5px; }
 
     .realtime-price-row {
       display: flex;
@@ -995,87 +402,492 @@
     }
 
     .realtime-price {
-      font-size: 16px;
-      font-weight: 700;
+      font-size: 19px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
       color: var(--text);
     }
 
-    .realtime-chg {
-      font-size: 13px;
-      font-weight: 600;
+    .realtime-chg { font-size: 12.5px; font-weight: 600; }
+    .realtime-ts { font-size: 11px; color: var(--text-3); }
+
+    .macro-barometer {
+      margin-top: 14px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px 20px;
     }
 
-    .realtime-ts {
-      font-size: 11px;
+    .macro-barometer-title {
+      font-size: 11.5px;
+      color: var(--text-3);
+      letter-spacing: 0.02em;
+    }
+
+    .macro-pill {
+      display: inline-flex;
+      align-items: baseline;
+      gap: 6px;
+      font-size: 12px;
+      color: var(--text);
+      white-space: nowrap;
+    }
+
+    .macro-pill-sym { font-size: 11.5px; color: var(--text-3); }
+
+    /* ---------- Decision panel ---------- */
+    .decision-main {
+      display: grid;
+      grid-template-columns: minmax(0, 1.05fr) minmax(0, 1.6fr);
+      gap: 28px;
+      align-items: start;
+      padding-top: 4px;
+    }
+
+    .decision-primary .action-cell-value {
+      font-size: 30px;
+      font-weight: 650;
+      letter-spacing: -0.02em;
+      line-height: 1.15;
+    }
+
+    .decision-primary .action-cell-sub { margin-top: 8px; }
+
+    .action-cell-label {
+      font-size: 12px;
+      color: var(--text-3);
+      margin-bottom: 5px;
+    }
+
+    .action-cell-value {
+      font-size: 16px;
+      font-weight: 600;
+      line-height: 1.35;
+      color: var(--text);
+      overflow-wrap: anywhere;
+    }
+
+    .action-cell-sub {
+      font-size: 11.5px;
+      color: var(--text-3);
+      margin-top: 4px;
+    }
+
+    .decision-metrics {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 22px;
+    }
+
+    .decision-metrics .action-cell {
+      padding-left: 20px;
+      border-left: 1px solid var(--border);
+      min-width: 0;
+    }
+
+    .invalidation-box {
+      margin-top: 18px;
+      padding: 10px 14px;
+      border: 1px solid var(--red-line);
+      border-radius: var(--radius-sm);
+      background: var(--red-soft);
+      color: var(--text);
+      font-size: 12.5px;
+      line-height: 1.55;
+    }
+
+    .plain-note {
+      margin-top: 16px;
+      padding-top: 14px;
+      border-top: 1px solid var(--border);
+      font-size: 12.5px;
+      color: var(--text-2);
+      line-height: 1.6;
+    }
+
+    .disclaimer {
+      margin-top: 10px;
+      font-size: 11.5px;
+      color: var(--text-3);
+      line-height: 1.55;
+    }
+
+    /* ---------- Charts ---------- */
+    .chart-legend {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      flex-wrap: wrap;
+      font-size: 11.5px;
       color: var(--text-3);
     }
 
-    /* Multi-Factor Comprehensive Impact Model Card */
-    .impact-card {
-      margin-top: 16px;
-      border-color: rgba(56, 189, 248, 0.32);
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
     }
 
+    .legend-swatch {
+      width: 8px;
+      height: 8px;
+      border-radius: 2px;
+    }
+
+    .chart-box {
+      position: relative;
+      width: 100%;
+      height: 300px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      background: var(--chart-bg);
+      overflow: hidden;
+    }
+
+    .chart-box.secondary {
+      height: 220px;
+      margin-top: 10px;
+    }
+
+    .chart-canvas-fallback {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    /* ---------- Tabs ---------- */
+    .main-tabs {
+      display: flex;
+      gap: 2px;
+      margin: 26px 0 0;
+      border-bottom: 1px solid var(--border);
+      overflow-x: auto;
+    }
+
+    .main-tab {
+      padding: 10px 16px;
+      border: 0;
+      border-bottom: 2px solid transparent;
+      background: transparent;
+      color: var(--text-2);
+      font-family: inherit;
+      font-size: 13px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: color 0.15s ease;
+    }
+
+    .main-tab:hover { color: var(--text); }
+
+    .main-tab.active {
+      color: var(--text);
+      font-weight: 600;
+      border-bottom-color: var(--accent);
+    }
+
+    .tab-panel { display: none; }
+
+    .tab-panel.active { display: block; }
+
+    .tab-panel > .panel { margin-top: 20px; }
+
+    /* ---------- Events ---------- */
+    .events-bar {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 4px;
+    }
+
+    .events-bar-label {
+      font-size: 12px;
+      color: var(--text-3);
+      margin-right: 2px;
+    }
+
+    .event-toggle-btn {
+      padding: 5px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text-2);
+      font-family: inherit;
+      font-size: 12px;
+      cursor: pointer;
+      transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
+    }
+
+    .event-toggle-btn:hover:not(:disabled) {
+      border-color: var(--border-strong);
+      color: var(--text);
+    }
+
+    .event-toggle-btn.active {
+      border-color: var(--amber-line);
+      background: var(--amber-soft);
+      color: var(--amber);
+    }
+
+    .event-toggle-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    /* ---------- Decision chain ---------- */
+    .decision-chain-wrap { margin-top: 16px; }
+
+    .decision-chain-heading {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-3);
+      letter-spacing: 0.02em;
+      margin-bottom: 10px;
+    }
+
+    .decision-chain-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 0;
+      border-top: 1px solid var(--border);
+    }
+
+    .chain-step {
+      padding: 14px 18px 4px;
+      border-left: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      min-width: 0;
+    }
+
+    .chain-step:first-child { border-left: 0; padding-left: 0; }
+
+    .chain-step-title {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--accent);
+    }
+
+    .chain-step-summary {
+      font-size: 12px;
+      color: var(--text-2);
+      line-height: 1.55;
+    }
+
+    /* ---------- 24 factors ---------- */
     .impact-metrics-row {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
-      gap: 10px;
-      margin-bottom: 12px;
+      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: 0;
+      border-top: 1px solid var(--border);
     }
 
     .impact-metric-cell {
-      padding: 10px 12px;
-      border-radius: var(--radius-sm);
-      background: var(--surface-2);
-      border: 1px solid var(--border-soft);
+      padding: 14px 18px;
+      border-left: 1px solid var(--border);
       display: flex;
       flex-direction: column;
-      gap: 4px;
+      gap: 5px;
+      min-width: 0;
     }
 
-    .impact-metric-label {
-      font-size: 12px;
-      color: var(--text-2);
-    }
+    .impact-metric-cell:first-child { border-left: 0; padding-left: 0; }
+
+    .impact-metric-label { font-size: 11.5px; color: var(--text-3); }
 
     .impact-metric-val {
-      font-size: 18px;
-      font-weight: 700;
+      font-size: 19px;
+      font-weight: 650;
+      letter-spacing: -0.01em;
       color: var(--text);
     }
 
     .uncertainty-track {
       width: 100%;
-      height: 6px;
-      border-radius: 999px;
-      background: rgba(148, 163, 184, 0.16);
+      height: 4px;
+      border-radius: 2px;
+      background: var(--surface-2);
       overflow: hidden;
       margin-top: 2px;
     }
 
     .uncertainty-fill {
       height: 100%;
-      border-radius: 999px;
-      background: var(--cyan);
+      border-radius: 2px;
+      background: var(--accent);
       transition: width 0.25s ease;
+    }
+
+    .latent-alerts-box {
+      display: none;
+      margin-top: 14px;
+      padding: 10px 14px;
+      border: 1px solid var(--amber-line);
+      border-radius: var(--radius-sm);
+      background: var(--amber-soft);
+    }
+
+    .latent-alerts-box.show { display: block; }
+
+    .latent-alerts-title {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--amber);
+      margin-bottom: 6px;
+    }
+
+    .latent-alert-item {
+      font-size: 12px;
+      color: var(--text-2);
+      line-height: 1.55;
+      padding: 5px 0;
+      border-top: 1px solid var(--border);
+    }
+
+    .latent-alert-item:first-of-type { border-top: 0; }
+
+    .dimensions-grid {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 0;
+      margin-top: 18px;
+      border-top: 1px solid var(--border);
+    }
+
+    .dim-card {
+      padding: 14px 18px 4px;
+      border-left: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .dim-card:first-child { border-left: 0; padding-left: 0; }
+
+    .dim-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .dim-name { font-size: 12.5px; font-weight: 600; color: var(--text); }
+
+    .dim-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      font-size: 11.5px;
+      color: var(--text-3);
+    }
+
+    .analogue-box {
+      margin-top: 18px;
+      padding-top: 14px;
+      border-top: 1px solid var(--border);
+    }
+
+    .analogue-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+
+    .analogue-title { font-size: 12.5px; font-weight: 600; color: var(--text); }
+
+    .analogue-summary { font-size: 12.5px; color: var(--text-2); line-height: 1.55; }
+
+    .analogue-matches {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 0 24px;
+      margin-top: 8px;
+    }
+
+    .analogue-match-pill {
+      padding: 9px 0;
+      border-top: 1px solid var(--border);
+      font-size: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .analogue-diff {
+      margin-top: 10px;
+      padding: 8px 12px;
+      border: 1px solid var(--amber-line);
+      border-radius: 6px;
+      background: var(--amber-soft);
+      font-size: 12px;
+      color: var(--text-2);
+      line-height: 1.55;
+    }
+
+    .factor-filter-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 18px;
+      padding-top: 14px;
+      border-top: 1px solid var(--border);
+    }
+
+    .factor-filter-tabs {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 4px;
+    }
+
+    .btn-tab {
+      padding: 4px 10px;
+      border: 1px solid transparent;
+      border-radius: 6px;
+      background: transparent;
+      color: var(--text-2);
+      font-family: inherit;
+      font-size: 12px;
+      cursor: pointer;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+
+    .btn-tab:hover { background: var(--surface-2); color: var(--text); }
+
+    .btn-tab.active {
+      background: var(--accent-soft);
+      border-color: var(--accent-line);
+      color: var(--accent);
+      font-weight: 600;
     }
 
     .impact-factors-list {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-      gap: 10px;
-      margin-top: 12px;
+      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+      gap: 4px 32px;
+      margin-top: 14px;
     }
 
     .factor-item {
-      padding: 12px 14px;
-      border-radius: var(--radius-sm);
-      background: var(--surface-2);
-      border: 1px solid var(--border-soft);
+      padding: 14px 0 12px;
+      border-top: 1px solid var(--border);
       display: flex;
       flex-direction: column;
       gap: 8px;
+      min-width: 0;
     }
+
+    .factor-item.amplified { border-top-color: var(--amber-line); }
+    .factor-item.low-utility { opacity: 0.7; }
 
     .factor-head {
       display: flex;
@@ -1088,27 +900,19 @@
     .factor-title-wrap {
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: 6px;
       flex-wrap: wrap;
     }
 
-    .factor-name {
-      font-size: 13.5px;
-      font-weight: 700;
-      color: var(--text);
-    }
-
-    .factor-nums {
-      font-size: 12px;
-      color: var(--text-2);
-    }
+    .factor-name { font-size: 13px; font-weight: 600; color: var(--text); }
+    .factor-nums { font-size: 11.5px; color: var(--text-3); }
 
     .factor-bi-bar {
       position: relative;
       width: 100%;
-      height: 8px;
-      border-radius: 999px;
-      background: rgba(148, 163, 184, 0.14);
+      height: 5px;
+      border-radius: 3px;
+      background: var(--surface-2);
       overflow: hidden;
     }
 
@@ -1118,7 +922,7 @@
       top: 0;
       bottom: 0;
       width: 1px;
-      background: rgba(241, 245, 249, 0.35);
+      background: var(--border-strong);
       z-index: 2;
     }
 
@@ -1126,231 +930,339 @@
       position: absolute;
       top: 0;
       bottom: 0;
-      border-radius: 999px;
+      border-radius: 3px;
       transition: left 0.25s ease, width 0.25s ease;
     }
 
-    .factor-bi-fill.pos {
-      background: linear-gradient(90deg, #10b981, #38bdf8);
-    }
+    .factor-bi-fill.pos { background: var(--green); }
+    .factor-bi-fill.neg { background: var(--red); }
 
-    .factor-bi-fill.neg {
-      background: linear-gradient(90deg, #ef4444, #f59e0b);
-    }
+    .factor-reason { font-size: 12px; color: var(--text-2); line-height: 1.55; }
 
-    .factor-reason {
-      font-size: 12.5px;
-      color: var(--text-2);
-      line-height: 1.5;
-    }
-
-    .latent-alerts-box {
-      margin-top: 12px;
-      padding: 12px 14px;
-      border-radius: var(--radius-sm);
-      background: linear-gradient(135deg, rgba(245, 158, 11, 0.14), rgba(239, 68, 68, 0.10));
-      border: 1px solid rgba(245, 158, 11, 0.45);
+    /* ---------- Crowd sandbox ---------- */
+    .sandbox-trap-banner {
       display: none;
-    }
-
-    .latent-alerts-box.show {
-      display: block;
-    }
-
-    .latent-alerts-title {
-      font-size: 13px;
-      font-weight: 700;
-      color: #fde68a;
-      margin-bottom: 6px;
-      display: flex;
-      align-items: center;
-      gap: 6px;
-    }
-
-    .latent-alert-item {
-      font-size: 12.5px;
-      color: #fef3c7;
-      line-height: 1.5;
-      padding: 4px 0;
-      border-top: 1px dashed rgba(245, 158, 11, 0.25);
-    }
-
-    .latent-alert-item:first-of-type {
-      border-top: none;
-    }
-
-    .dimensions-grid {
-      display: grid;
-      grid-template-columns: repeat(5, minmax(0, 1fr));
-      gap: 10px;
-      margin-top: 12px;
-    }
-
-    @media (max-width: 1120px) {
-      .dimensions-grid {
-        grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
-      }
-    }
-
-    .dim-card {
-      padding: 10px 12px;
+      margin-bottom: 14px;
+      padding: 10px 14px;
+      border: 1px solid var(--red-line);
       border-radius: var(--radius-sm);
-      background: rgba(11, 14, 20, 0.52);
-      border: 1px solid var(--border-soft);
+      background: var(--red-soft);
+      color: var(--text);
+      font-size: 12.5px;
+      line-height: 1.55;
+    }
+
+    .sandbox-trap-banner.show { display: block; }
+
+    .crowd-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 0 28px;
+      border-top: 1px solid var(--border);
+    }
+
+    .crowd-item {
+      padding: 14px 0 12px;
+      border-top: 1px solid var(--border);
       display: flex;
       flex-direction: column;
       gap: 6px;
+      min-width: 0;
     }
 
-    .dim-head {
+    .crowd-item:first-child { border-top: 0; }
+
+    .crowd-item-head {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 6px;
+      gap: 8px;
       flex-wrap: wrap;
     }
 
-    .dim-name {
+    .crowd-group { font-size: 13px; font-weight: 600; color: var(--text); }
+
+    .crowd-motive { font-size: 11.5px; color: var(--text-3); line-height: 1.5; }
+
+    .crowd-thinking {
       font-size: 12.5px;
-      font-weight: 700;
-      color: var(--text);
+      color: var(--text-2);
+      line-height: 1.55;
     }
 
-    .dim-meta {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 6px;
+    .crowd-move {
+      font-size: 12px;
+      color: var(--text-2);
+      line-height: 1.5;
+      padding-top: 6px;
+      border-top: 1px dashed var(--border);
+    }
+
+    /* ---------- KPI ---------- */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 0;
+      border-top: 1px solid var(--border);
+      margin-top: 4px;
+    }
+
+    .kpi-card {
+      padding: 14px 18px 8px;
+      border-left: 1px solid var(--border);
+      min-width: 0;
+    }
+
+    .kpi-card:first-child { border-left: 0; padding-left: 0; }
+
+    .kpi-label {
       font-size: 11.5px;
-      color: var(--text-2);
-    }
-
-    .analogue-box {
-      margin-top: 12px;
-      padding: 12px 14px;
-      border-radius: var(--radius-sm);
-      background: var(--surface-2);
-      border: 1px solid var(--border-soft);
-    }
-
-    .analogue-head {
+      color: var(--text-3);
+      margin-bottom: 7px;
       display: flex;
-      align-items: center;
       justify-content: space-between;
-      flex-wrap: wrap;
-      gap: 8px;
-      margin-bottom: 6px;
+      align-items: center;
+      gap: 6px;
     }
 
-    .analogue-title {
-      font-size: 13px;
-      font-weight: 700;
-      color: var(--text);
+    .kpi-value {
+      font-size: 21px;
+      font-weight: 650;
+      letter-spacing: -0.02em;
+      line-height: 1.2;
     }
 
-    .analogue-summary {
+    .kpi-sub {
+      font-size: 11.5px;
+      color: var(--text-3);
+      margin-top: 4px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .pos { color: var(--green); }
+    .neg { color: var(--red); }
+    .warn-text { color: var(--amber); }
+    .muted { color: var(--text-3); }
+
+    /* ---------- Tables ---------- */
+    .table-wrap { width: 100%; overflow-x: auto; }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
       font-size: 12.5px;
-      color: var(--text);
-      line-height: 1.5;
     }
 
-    .analogue-matches {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-      gap: 8px;
-      margin-top: 8px;
+    th, td {
+      padding: 9px 12px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
     }
 
-    .analogue-match-pill {
+    th {
+      color: var(--text-3);
+      font-weight: 550;
+      font-size: 11.5px;
+      background: transparent;
+    }
+
+    tr:last-child td { border-bottom: none; }
+
+    .heatmap-table th,
+    .heatmap-table td {
+      text-align: center;
       padding: 8px 10px;
-      border-radius: 6px;
-      background: rgba(11, 14, 20, 0.5);
-      border: 1px solid var(--border-soft);
+      border: 1px solid var(--border);
+    }
+
+    .heatmap-cell {
+      font-family: var(--font-mono);
+      font-weight: 600;
       font-size: 12px;
+    }
+
+    /* ---------- Notes ---------- */
+    .notes-list {
       display: flex;
       flex-direction: column;
-      gap: 3px;
+      margin-top: 12px;
+      border-top: 1px solid var(--border);
     }
 
-    .analogue-diff {
-      margin-top: 8px;
-      padding: 8px 10px;
-      border-radius: 6px;
-      background: rgba(245, 158, 11, 0.10);
-      border-left: 3px solid var(--amber);
-      font-size: 12px;
-      color: #fde68a;
-      line-height: 1.5;
+    .note-item {
+      padding: 10px 0;
+      border-bottom: 1px solid var(--border);
+      font-size: 12.5px;
+      color: var(--text);
     }
 
-    .factor-filter-bar {
+    .note-item:last-child { border-bottom: 0; }
+
+    .note-item.ok .note-title { color: var(--green); }
+    .note-item.warn .note-title { color: var(--amber); }
+    .note-item.danger .note-title { color: var(--red); }
+
+    .note-title { font-weight: 600; display: block; margin-bottom: 2px; }
+
+    .note-body { color: var(--text-2); line-height: 1.55; }
+
+    /* ---------- Risk ---------- */
+    .risk-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 12px 24px;
+      margin-top: 12px;
+    }
+
+    .risk-item {
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+      min-width: 0;
+    }
+
+    .risk-item-label { font-size: 11.5px; color: var(--text-3); margin-bottom: 4px; }
+
+    .risk-item-val { font-size: 14px; font-weight: 600; }
+
+    /* ---------- Controls ---------- */
+    .preset-bar {
       display: flex;
       align-items: center;
       justify-content: space-between;
       flex-wrap: wrap;
-      gap: 8px;
-      margin-top: 14px;
-      padding-top: 12px;
-      border-top: 1px solid var(--border-soft);
+      gap: 10px;
+      margin-bottom: 16px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--border);
     }
 
-    .factor-filter-tabs {
+    .preset-group {
       display: flex;
       align-items: center;
       flex-wrap: wrap;
       gap: 6px;
     }
 
-    .factor-item.amplified {
-      border-color: rgba(245, 158, 11, 0.55);
-      background: linear-gradient(180deg, rgba(245, 158, 11, 0.08), rgba(24, 32, 48, 0.96));
+    .preset-label { font-size: 12px; color: var(--text-3); }
+
+    .controls-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(165px, 1fr));
+      gap: 14px;
+      align-items: end;
     }
 
-    .factor-item.low-utility {
-      opacity: 0.72;
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-width: 0;
     }
 
-    .expert-drawer {
-      margin-top: 20px;
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      background: rgba(18, 23, 34, 0.65);
+    .field label {
+      font-size: 11.5px;
+      color: var(--text-3);
+      white-space: nowrap;
       overflow: hidden;
+      text-overflow: ellipsis;
     }
 
-    .expert-drawer > summary {
-      padding: 14px 16px;
-      font-size: 14px;
-      font-weight: 650;
-      color: var(--text-2);
+    .field input,
+    .field select {
+      width: 100%;
+      height: 34px;
+      padding: 0 10px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 13px;
+      outline: none;
+      transition: border-color 0.15s ease;
+    }
+
+    .field input:focus,
+    .field select:focus { border-color: var(--accent); }
+
+    .field-check {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      height: 34px;
+      padding: 0 10px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
       cursor: pointer;
       user-select: none;
-      list-style: none;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      background: var(--surface);
-      border-bottom: 1px solid transparent;
-    }
-
-    .expert-drawer > summary::-webkit-details-marker {
-      display: none;
-    }
-
-    .expert-drawer[open] > summary {
+      font-size: 12.5px;
       color: var(--text);
-      border-bottom-color: var(--border);
     }
 
-    .expert-drawer-body {
-      padding: 16px;
+    .field-check input {
+      width: 15px;
+      height: 15px;
+      accent-color: var(--accent);
+      margin: 0;
+      cursor: pointer;
     }
 
+    /* ---------- Layout helpers ---------- */
+    .bottom-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: 0 32px;
+    }
+
+    .bottom-grid > * + * {
+      padding-left: 32px;
+      border-left: 1px solid var(--border);
+    }
+
+    .card-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 12px;
+      flex-wrap: wrap;
+    }
+
+    /* ---------- Alerts ---------- */
+    .alert-banner {
+      display: none;
+      margin-bottom: 14px;
+      padding: 10px 14px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      font-size: 12.5px;
+      line-height: 1.55;
+    }
+
+    .alert-banner.show { display: block; }
+
+    .alert-banner.error {
+      background: var(--red-soft);
+      border-color: var(--red-line);
+      color: var(--text);
+    }
+
+    .alert-banner.warn {
+      background: var(--amber-soft);
+      border-color: var(--amber-line);
+      color: var(--text);
+    }
+
+    /* ---------- Spinner ---------- */
     .spinner {
-      width: 14px;
-      height: 14px;
-      border: 2px solid rgba(255, 255, 255, 0.3);
-      border-top-color: #fff;
+      width: 13px;
+      height: 13px;
+      border: 2px solid rgba(127, 127, 127, 0.3);
+      border-top-color: currentColor;
       border-radius: 50%;
       animation: spin 0.7s linear infinite;
       display: none;
@@ -1361,373 +1273,400 @@
     @keyframes spin {
       to { transform: rotate(360deg); }
     }
+
+    /* ---------- Responsive ---------- */
+    @media (max-width: 1080px) {
+      .bottom-grid { grid-template-columns: 1fr; gap: 24px; }
+      .bottom-grid > * + * {
+        padding-left: 0;
+        border-left: 0;
+        padding-top: 24px;
+        border-top: 1px solid var(--border);
+      }
+      .decision-chain-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .dimensions-grid { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+    }
+
+    @media (max-width: 860px) {
+      .decision-main { grid-template-columns: 1fr; gap: 20px; }
+      .decision-metrics { gap: 16px; }
+      .decision-metrics .action-cell:first-child { padding-left: 0; border-left: 0; }
+    }
+
+    @media (max-width: 640px) {
+      .app { padding: 18px 16px 44px; }
+      .decision-chain-grid,
+      .decision-metrics { grid-template-columns: 1fr; }
+      .decision-metrics .action-cell {
+        padding-left: 0;
+        border-left: 0;
+        padding-top: 12px;
+        border-top: 1px solid var(--border);
+      }
+      .topbar-actions { margin-left: 0; }
+      .realtime-item { flex: 1 1 100%; border-left: 0; padding-left: 0; border-top: 1px solid var(--border); }
+      .realtime-item:first-child { border-top: 0; }
+    }
   </style>
 </head>
 <body>
   <div class="app">
-    <!-- Top Header -->
+    <!-- 极简顶部操作栏 -->
     <header class="topbar">
       <div class="brand">
-        <div class="brand-logo">Q</div>
-        <div>
-          <h1 class="brand-title">个人量化趋势研究工作台</h1>
-          <p class="brand-sub">先证伪、再回测、严风控 · 仅限本地研究与模拟盘，严禁连接实盘资金</p>
-        </div>
+        <h1 class="brand-title">个人量化趋势研究工作台</h1>
+        <span class="tag">Paper-Only</span>
       </div>
-      <div class="header-badges">
-        <span id="healthBadge" class="badge info"><span class="dot"></span><span>检测服务中...</span></span>
-        <span id="chartEngineBadge" class="badge">图表引擎: 初始化</span>
-        <span id="dataSourceBadge" class="badge">数据源: --</span>
+
+      <div class="sector-switch" role="group" aria-label="板块切换" title="第一步：点选你想看的板块（系统自动跑真数据挑策略）">
+        <button id="sectorBtnUsCore" class="sector-btn active" type="button" data-sector="us_core">美股核心</button>
+        <button id="sectorBtnCnEtf" class="sector-btn" type="button" data-sector="cn_etf">国内跨境 1000 元</button>
+        <button id="sectorBtnUsSector" class="sector-btn" type="button" data-sector="us_sector">美股行业</button>
+      </div>
+
+      <div class="topbar-actions">
+        <label class="mini-field" for="simpleCapital">
+          <span>本金</span>
+          <input id="simpleCapital" type="number" min="100" step="100" value="1000" />
+        </label>
+        <label class="mini-field" for="simpleMinFee">
+          <span>最低手续费</span>
+          <select id="simpleMinFee">
+            <option value="0" selected>0 元（免五）</option>
+            <option value="5">5 元</option>
+          </select>
+        </label>
+        <button id="refreshRealtimeBtn" class="btn-secondary" type="button">
+          <span class="spinner"></span>
+          <span>刷新实时行情</span>
+        </button>
+        <button id="themeToggleBtn" class="btn-ghost" type="button" title="切换极简暖白 / 哑光深炭主题">浅色</button>
       </div>
     </header>
 
-    <!-- Step 1: Beginner-First Sector Picker -->
-    <section class="card sector-hero" aria-label="第一步：点选板块自动择优与推演">
-      <div class="card-header">
-        <div>
-          <h2 class="card-title">第一步：点选你想看的板块（系统自动跑真数据挑策略 + 推演明天对手盘）</h2>
-          <p class="card-subtitle">不用看懂任何专业术语：点一下板块，系统自动拿 5 年真实行情筛掉不稳定方案，直接给出明日模拟参考</p>
-        </div>
-        <span id="autoStatusBadge" class="badge info">准备就绪</span>
-      </div>
+    <div id="errorBanner" class="alert-banner error" role="alert"></div>
+    <div id="feeTrapBanner" class="alert-banner warn" role="status"></div>
 
-      <div class="sector-buttons" role="group" aria-label="板块一键择优">
-        <button id="sectorBtnUsCore" class="sector-btn active" type="button" data-sector="us_core">
-          <span class="sector-btn-title">美股科技与大盘</span>
-          <span class="sector-btn-sub">纳指 QQQ · 标普 SPY · 黄金 · 美债自动择优</span>
-        </button>
-        <button id="sectorBtnCnEtf" class="sector-btn" type="button" data-sector="cn_etf">
-          <span class="sector-btn-title">国内跨境 1000 元实战池</span>
-          <span class="sector-btn-sub">国内纳指 · 黄金 · 国债 ETF，小资金免五实测</span>
-        </button>
-        <button id="sectorBtnUsSector" class="sector-btn" type="button" data-sector="us_sector">
-          <span class="sector-btn-title">美股半导体与能源板块</span>
-          <span class="sector-btn-sub">半导体 SMH · 能源 XLE · 黄金 · 美债轮动</span>
-        </button>
-      </div>
+    <!-- 首屏核心区 -->
+    <section class="hero" aria-label="首屏核心决策区">
+      <section class="panel quote-panel" aria-label="实时行情与宏观晴雨表">
+        <div class="panel-head">
+          <div class="panel-head-left">
+            <h2 class="panel-title">实时行情</h2>
+            <span id="realtimeStatusText" class="realtime-status"></span>
+          </div>
+          <div class="badge-row">
+            <span id="healthBadge" class="badge info"><span class="dot"></span><span>检测服务中...</span></span>
+            <span id="chartEngineBadge" class="badge">图表引擎: 初始化</span>
+            <span id="dataSourceBadge" class="badge">数据源: --</span>
+            <span id="autoStatusBadge" class="badge info">准备就绪</span>
+          </div>
+        </div>
+        <div id="realtimeQuoteGrid" class="realtime-grid">
+          <div class="realtime-item"><div class="realtime-ts">等待加载实时行情...</div></div>
+        </div>
+        <div id="macroBarometerRow" class="macro-barometer" style="display:none;" aria-label="全球宏观晴雨表"></div>
+      </section>
 
-      <div class="simple-inputs">
-        <div class="field">
-          <label for="simpleCapital">模拟本金（元/美元）</label>
-          <input id="simpleCapital" type="number" min="100" step="100" value="1000" />
+      <article class="panel decision-panel" aria-label="今日行动结论">
+        <div class="panel-head">
+          <div>
+            <h2 class="panel-title">今日行动结论</h2>
+            <p class="panel-sub">今日真实数据信号 · 严格零未来函数 · 实时与宏观数据 → 24 因子多面体 → 五方资本博弈 → 最终收紧仓位与失效边界</p>
+          </div>
+          <div class="badge-row">
+            <span id="chosenStrategyBadge" class="badge ok">胜出方案: 计算中...</span>
+            <span id="actionPositionBadge" class="badge info">建议仓位: --</span>
+            <span id="actionDateBadge" class="badge info">数据截止: --</span>
+          </div>
         </div>
-        <div class="field">
-          <label for="simpleMinFee">券商最低佣金</label>
-          <select id="simpleMinFee">
-            <option value="0" selected>0 元（免五 / 低佣）</option>
-            <option value="5">5 元（传统最低5元）</option>
-          </select>
+
+        <div class="decision-main">
+          <div class="action-cell decision-primary">
+            <div class="action-cell-label">最终执行方向 / 标的</div>
+            <div id="actionDirection" class="action-cell-value">--</div>
+            <div id="actionLatestPrice" class="action-cell-sub num">最新收盘价: --</div>
+          </div>
+          <div class="decision-metrics">
+            <div class="action-cell">
+              <div class="action-cell-label">当前走势判断</div>
+              <div id="actionTrend" class="action-cell-value">--</div>
+              <div id="actionSourceSub" class="action-cell-sub">等待计算</div>
+            </div>
+            <div class="action-cell">
+              <div class="action-cell-label">建议金额 / 份数 / 仓位</div>
+              <div id="actionAmount" class="action-cell-value num">--</div>
+              <div id="actionShares" class="action-cell-sub num">参考股数: --</div>
+            </div>
+            <div class="action-cell">
+              <div class="action-cell-label">硬止损位</div>
+              <div id="actionStopLoss" class="action-cell-value num">--</div>
+              <div id="actionStopSub" class="action-cell-sub">触及即模拟离场，守住本金底线</div>
+            </div>
+          </div>
         </div>
-        <div class="field" style="flex:0 0 auto;">
-          <label>&nbsp;</label>
-          <button id="autoRunBtn" class="btn-primary" type="button">
+
+        <div id="actionInvalidation" class="invalidation-box" style="display:none;"></div>
+        <div id="actionPlainReason" class="plain-note">点击上方板块后，这里会用大白话说明今天的走势和明天情绪如何微调仓位。</div>
+        <div id="actionDisclaimer" class="disclaimer">仅限模拟研究参考：仅基于历史真实数据与模拟盘研究参考，不构成任何投资建议；真实资金请务必在看懂规则并充分模拟验证后自行决策。</div>
+      </article>
+
+      <section class="panel chart-panel" aria-label="核心走势图">
+        <div class="panel-head">
+          <div>
+            <h2 class="panel-title">历史模拟走势</h2>
+            <p id="chartSubtitle" class="panel-sub">系统优选方案净值 vs 一直拿着不动；下方附标的 K 线与买卖点</p>
+          </div>
+          <div class="chart-legend">
+            <span class="legend-item"><span class="legend-swatch" style="background:var(--accent);"></span>优选方案净值</span>
+            <span class="legend-item"><span class="legend-swatch" style="background:var(--text-3);"></span>一直拿着不动</span>
+            <span class="legend-item"><span class="legend-swatch" style="background:var(--green);"></span>买入点</span>
+            <span class="legend-item"><span class="legend-swatch" style="background:var(--red);"></span>卖出点</span>
+          </div>
+        </div>
+        <div id="equityChartBox" class="chart-box" aria-label="策略净值与基准对比图"></div>
+        <div id="klineChartBox" class="chart-box secondary" aria-label="标的K线与买卖点图"></div>
+      </section>
+    </section>
+
+    <!-- 4 个横向 Tab -->
+    <nav class="main-tabs" role="tablist" aria-label="深度分析">
+      <button type="button" class="main-tab active" data-tab="causality" role="tab" aria-selected="true">因果推演与场外事件</button>
+      <button type="button" class="main-tab" data-tab="factors" role="tab" aria-selected="false">24 因子多面体</button>
+      <button type="button" class="main-tab" data-tab="capital" role="tab" aria-selected="false">五方资本博弈</button>
+      <button type="button" class="main-tab" data-tab="backtest" role="tab" aria-selected="false">专业回测与模拟账本</button>
+    </nav>
+
+    <!-- Tab 1：因果推演与场外事件 -->
+    <section class="tab-panel active" data-panel="causality" role="tabpanel" aria-label="因果推演与场外事件">
+      <div class="panel">
+        <div class="panel-head">
+          <div>
+            <h2 class="panel-title">场外事件与四步因果推演</h2>
+            <p class="panel-sub">点击场外事件开关立即重算 /api/auto-sector；因果链：实时与宏观数据 → 24 因子多面体 → 五方资本博弈 → 最终策略</p>
+          </div>
+          <button id="autoRunBtn" class="btn-secondary" type="button">
             <span class="spinner"></span>
             <span>重新自动择优</span>
           </button>
         </div>
-      </div>
 
-      <div id="externalEventsBar" class="events-bar" role="group" aria-label="外生政经与市场事件开关">
-        <span class="events-bar-label">外生事件情景（可选叠加）：</span>
-        <button class="event-toggle-btn" type="button" data-event="fed_rate_window" aria-pressed="false">议息/利率窗口</button>
-        <button class="event-toggle-btn" type="button" data-event="tariff_geopolitics" aria-pressed="false">关税/地缘摩擦</button>
-        <button class="event-toggle-btn" type="button" data-event="ai_tech_breakthrough" aria-pressed="false">AI/科技催化</button>
-        <button class="event-toggle-btn" type="button" data-event="earnings_peak" aria-pressed="false">财报密集期</button>
-      </div>
-
-      <div id="errorBanner" class="alert-banner error" role="alert"></div>
-      <div id="feeTrapBanner" class="alert-banner warn" role="status"></div>
-    </section>
-
-    <!-- Real-Time Quote Strip -->
-    <section class="card realtime-strip-card" aria-label="实时行情">
-      <div class="card-header" style="margin-bottom:10px;">
-        <div>
-          <h2 class="card-title">实时行情与全球宏观晴雨表</h2>
-          <p class="card-subtitle">当前板块标的盘口快照 + 跨资产宏观晴雨表（VIX、美债、美元、黄金、行业风向标）</p>
+        <div id="externalEventsBar" class="events-bar" role="group" aria-label="外生政经与市场事件开关">
+          <span class="events-bar-label">外生事件情景</span>
+          <button class="event-toggle-btn" type="button" data-event="fed_rate_window" aria-pressed="false">议息/利率窗口</button>
+          <button class="event-toggle-btn" type="button" data-event="tariff_geopolitics" aria-pressed="false">关税/地缘摩擦</button>
+          <button class="event-toggle-btn" type="button" data-event="ai_tech_breakthrough" aria-pressed="false">AI/科技催化</button>
+          <button class="event-toggle-btn" type="button" data-event="earnings_peak" aria-pressed="false">财报密集期</button>
         </div>
-        <div class="realtime-controls">
-          <span id="realtimeStatusText" class="realtime-status"></span>
-          <button id="refreshRealtimeBtn" class="realtime-refresh-btn" type="button">
-            <span class="spinner"></span>
-            <span>刷新实时行情</span>
-          </button>
-        </div>
-      </div>
-      <div id="realtimeQuoteGrid" class="realtime-grid">
-        <div class="realtime-item"><div class="realtime-ts">等待加载实时行情...</div></div>
-      </div>
-      <div id="macroBarometerRow" class="macro-barometer" style="display:none;" aria-label="全球宏观晴雨表"></div>
-    </section>
 
-    <!-- Beginner Card 1: Auto-Selected Plan & Tomorrow Recommendation -->
-    <section class="card action-plan-card" aria-label="自动择优方案与明日模拟建议">
-      <div class="card-header">
-        <div>
-          <h2 class="card-title">自动择优方案 · 明日模拟建议（四步理性决策链）</h2>
-          <p class="card-subtitle">今日真实数据信号 · 严格零未来函数 · 实时数据与宏观 → 24因子多面体 → 五方资本博弈 → 最终收紧仓位与失效边界</p>
-        </div>
-        <div style="display:flex; gap:8px; flex-wrap:wrap;">
-          <span id="chosenStrategyBadge" class="badge ok">胜出方案: 计算中...</span>
-          <span id="actionPositionBadge" class="badge info">建议仓位: --</span>
-          <span id="actionDateBadge" class="badge info">数据截止: --</span>
-        </div>
-      </div>
+        <div id="actionWhyStrategy" class="plain-note">点击上方板块后，这里会用大白话说明系统为什么挑中这套方案、为什么淘汰另外两套。</div>
 
-      <div class="action-grid">
-        <div class="action-cell">
-          <div class="action-cell-label">当前走势判断</div>
-          <div id="actionTrend" class="action-cell-value">--</div>
-          <div id="actionSourceSub" class="action-cell-sub">等待计算</div>
+        <div id="decisionChainWrap" class="decision-chain-wrap" style="display:none;">
+          <div class="decision-chain-heading">四步因果决策链：1. 实时与宏观数据 → 2. 24 因子多面体 → 3. 五方资本博弈 → 4. 最终策略</div>
+          <div id="decisionChainGrid" class="decision-chain-grid"></div>
         </div>
-        <div class="action-cell">
-          <div class="action-cell-label">最终执行方向 / 标的</div>
-          <div id="actionDirection" class="action-cell-value">--</div>
-          <div id="actionLatestPrice" class="action-cell-sub num">最新收盘价: --</div>
-        </div>
-        <div class="action-cell">
-          <div class="action-cell-label">建议仓位 / 参考金额</div>
-          <div id="actionAmount" class="action-cell-value num">--</div>
-          <div id="actionShares" class="action-cell-sub num">参考股数: --</div>
-        </div>
-        <div class="action-cell">
-          <div class="action-cell-label">跌到哪里止损（防深套）</div>
-          <div id="actionStopLoss" class="action-cell-value num">--</div>
-          <div id="actionStopSub" class="action-cell-sub">触及即模拟离场，守住本金底线</div>
-        </div>
-      </div>
-
-      <div id="actionInvalidation" class="invalidation-box" style="display:none;"></div>
-
-      <div id="decisionChainWrap" class="decision-chain-wrap" style="display:none;">
-        <div class="decision-chain-heading">
-          <span>四步因果决策链：1. 实时与宏观数据 → 2. 24因子多面体 → 3. 五方资本博弈 → 4. 最终策略</span>
-        </div>
-        <div id="decisionChainGrid" class="decision-chain-grid"></div>
-      </div>
-
-      <div id="actionWhyStrategy" class="action-reason" style="border-left-color: var(--green);">点击上方板块后，这里会用大白话说明系统为什么挑中这套方案、为什么淘汰另外两套。</div>
-      <div id="actionPlainReason" class="action-reason">点击上方板块后，这里会用大白话说明今天的走势和明天情绪如何微调仓位。</div>
-      <div id="actionDisclaimer" class="action-disclaimer">仅限模拟研究参考：仅基于历史真实数据与模拟盘研究参考，不构成任何投资建议；真实资金请务必在看懂规则并充分模拟验证后自行决策。</div>
-    </section>
-
-    <!-- Beginner Card 2: Five-Party Profit-Seeking Capital Game Sandbox -->
-    <section class="card crowd-card" aria-label="明日市场各方心理沙盘推演 · 五方逐利资本博弈">
-      <div class="card-header">
-        <div>
-          <h2 class="card-title">五方逐利资本博弈沙盘（明日市场各方心理沙盘推演）</h2>
-          <p class="card-subtitle">严格基于真实行情与24因子可观测线索（绝不编造持仓），推演五路逐利资本各自算盘与博弈均衡</p>
-        </div>
-        <div style="display:flex; gap:8px; flex-wrap:wrap;">
-          <span id="crowdHeatBadge" class="badge info">博弈均衡: --</span>
-          <span id="crowdMultBadge" class="badge">博弈仓位系数: --</span>
-        </div>
-      </div>
-
-      <div id="sandboxTrapWarning" class="sandbox-trap-banner" role="alert"></div>
-
-      <div id="crowdGrid" class="crowd-grid">
-        <div class="crowd-item"><div class="crowd-move">等待推演五方资本博弈...</div></div>
-      </div>
-
-      <div id="crowdTacticalNote" class="action-reason" style="border-left-color: var(--amber); margin-top: 12px;">
-        系统会根据五方博弈均衡自动收紧仓位（只收紧、不放大），避免在派发陷阱或拉锯震荡中追高接棒。
       </div>
     </section>
 
-    <!-- Beginner Card 2.5: 24-Factor 5-Dimension Polyhedron Impact Model -->
-    <section class="card impact-card" aria-label="24因子五维多面体综合影响模型">
-      <div class="card-header">
-        <div>
-          <h2 class="card-title">24因子五维多面体综合影响模型</h2>
-          <p class="card-subtitle">覆盖价格趋势、波动风险、量价微观、跨资产宏观与市场外生结构，支持弱信号放大预警、低效因子降权与历史相似期对照</p>
+    <!-- Tab 2：24 因子多面体 -->
+    <section class="tab-panel" data-panel="factors" role="tabpanel" aria-label="24 因子多面体">
+      <div class="panel">
+        <div class="panel-head">
+          <div>
+            <h2 class="panel-title">24 因子五维多面体综合影响模型</h2>
+            <p class="panel-sub">覆盖价格趋势、波动风险、量价微观、跨资产宏观与市场外生结构，支持弱信号放大预警、低效因子降权与历史相似期对照</p>
+          </div>
+          <div class="badge-row">
+            <span id="impactRegimeBadge" class="badge info">综合结论: --</span>
+            <span id="impactMultBadge" class="badge">综合仓位系数: --</span>
+          </div>
         </div>
-        <div style="display:flex; gap:8px; flex-wrap:wrap;">
-          <span id="impactRegimeBadge" class="badge info">综合结论: --</span>
-          <span id="impactMultBadge" class="badge">综合仓位系数: --</span>
+
+        <div class="impact-metrics-row">
+          <div class="impact-metric-cell">
+            <div class="impact-metric-label">综合得分</div>
+            <div id="impactCompositeScore" class="impact-metric-val num">--</div>
+          </div>
+          <div class="impact-metric-cell">
+            <div class="impact-metric-label">模型置信度</div>
+            <div id="impactConfidence" class="impact-metric-val num">--</div>
+          </div>
+          <div class="impact-metric-cell">
+            <div class="impact-metric-label">多因子仓位系数</div>
+            <div id="impactPosMult" class="impact-metric-val num">--</div>
+          </div>
+          <div class="impact-metric-cell">
+            <div class="impact-metric-label">低效因子降权数</div>
+            <div id="impactPrunedCount" class="impact-metric-val num">--</div>
+          </div>
+          <div class="impact-metric-cell">
+            <div class="impact-metric-label">市场不可预测度</div>
+            <div id="impactUncertaintyPct" class="impact-metric-val num">--</div>
+            <div class="uncertainty-track" aria-hidden="true">
+              <div id="impactUncertaintyBar" class="uncertainty-fill" style="width:0%;"></div>
+            </div>
+          </div>
+        </div>
+
+        <div id="impactSummaryPlain" class="plain-note">等待加载 24 因子五维多面体综合研判结论...</div>
+        <div id="impactLatentAlerts" class="latent-alerts-box" role="status"></div>
+        <div id="impactDimensionsGrid" class="dimensions-grid"></div>
+        <div id="impactAnalogueBox" class="analogue-box" style="display:none;"></div>
+
+        <div class="factor-filter-bar">
+          <div id="impactFilterTabs" class="factor-filter-tabs" role="tablist" aria-label="24因子维度筛选"></div>
+          <button id="impactFactorsToggleBtn" class="btn-tab" type="button">收起明细</button>
+        </div>
+
+        <div id="impactFactorsList" class="impact-factors-list">
+          <div class="factor-item"><div class="factor-reason">等待拆解 24 因子信号...</div></div>
         </div>
       </div>
+    </section>
 
-      <div class="impact-metrics-row">
-        <div class="impact-metric-cell">
-          <div class="impact-metric-label">综合得分</div>
-          <div id="impactCompositeScore" class="impact-metric-val num">--</div>
+    <!-- Tab 3：五方资本博弈 -->
+    <section class="tab-panel" data-panel="capital" role="tabpanel" aria-label="五方资本博弈">
+      <div class="panel">
+        <div class="panel-head">
+          <div>
+            <h2 class="panel-title">五方逐利资本博弈沙盘</h2>
+            <p class="panel-sub">明日市场各方心理沙盘推演：严格基于真实行情与 24 因子可观测线索，绝不编造持仓</p>
+          </div>
+          <div class="badge-row">
+            <span id="crowdHeatBadge" class="badge info">博弈均衡: --</span>
+            <span id="crowdMultBadge" class="badge">博弈仓位系数: --</span>
+          </div>
         </div>
-        <div class="impact-metric-cell">
-          <div class="impact-metric-label">模型置信度</div>
-          <div id="impactConfidence" class="impact-metric-val num">--</div>
+
+        <div id="sandboxTrapWarning" class="sandbox-trap-banner" role="alert"></div>
+
+        <div id="crowdGrid" class="crowd-grid">
+          <div class="crowd-item"><div class="crowd-move">等待推演五方资本博弈...</div></div>
         </div>
-        <div class="impact-metric-cell">
-          <div class="impact-metric-label">多因子仓位系数</div>
-          <div id="impactPosMult" class="impact-metric-val num">--</div>
+
+        <div id="crowdTacticalNote" class="plain-note">系统会根据五方博弈均衡自动收紧仓位（只收紧、不放大），避免在派发陷阱或拉锯震荡中追高接棒。</div>
+      </div>
+    </section>
+
+    <!-- Tab 4：专业回测与模拟账本 -->
+    <section class="tab-panel" data-panel="backtest" role="tabpanel" aria-label="专业回测与模拟账本">
+      <div class="panel">
+        <div class="panel-head">
+          <div>
+            <h2 class="panel-title">专业回测与模拟账本</h2>
+            <p class="panel-sub">展开专业量化体检细节与手动调参（内部工具视图）：手动参数、夏普 / Alpha / 凯利、3 方案样本外对比、相关性热力图与硬风控明细</p>
+          </div>
         </div>
-        <div class="impact-metric-cell">
-          <div class="impact-metric-label">低效因子降权数</div>
-          <div id="impactPrunedCount" class="impact-metric-val num">--</div>
+
+        <div class="preset-bar">
+          <div class="preset-group" role="group" aria-label="标的池一键预设">
+            <span class="preset-label">标的池</span>
+            <button id="presetUS" class="btn-tab active" type="button" title="QQQ,SPY,GLD,TLT">美股ETF池</button>
+            <button id="presetCN" class="btn-tab" type="button" title="513100.SS,518880.SS,511010.SS">国内跨境ETF池</button>
+            <button id="presetSector" class="btn-tab" type="button" title="SMH,XLE,GLD,TLT">美股板块池</button>
+          </div>
+          <span class="panel-sub">支持美股 ETF 与 1000 元级国内跨境 ETF 5 年真实行情手动回测</span>
         </div>
-        <div class="impact-metric-cell">
-          <div class="impact-metric-label">市场不可预测度</div>
-          <div id="impactUncertaintyPct" class="impact-metric-val num">--</div>
-          <div class="uncertainty-track" aria-hidden="true">
-            <div id="impactUncertaintyBar" class="uncertainty-fill" style="width:0%;"></div>
+
+        <div class="controls-grid">
+          <div class="field">
+            <label for="strategy">策略模式</label>
+            <select id="strategy">
+              <option value="trend_ma">单标的趋势均线 (trend_ma)</option>
+              <option value="dual_momentum">多ETF双动量轮动 (dual_momentum)</option>
+            </select>
+          </div>
+
+          <div class="field" id="symbolField">
+            <label for="symbol">主标的 (趋势策略)</label>
+            <select id="symbol">
+              <optgroup label="美股 ETF">
+                <option value="QQQ">QQQ (纳斯达克100)</option>
+                <option value="SPY">SPY (标普500)</option>
+                <option value="GLD">GLD (黄金ETF)</option>
+                <option value="TLT">TLT (20年美债)</option>
+              </optgroup>
+              <optgroup label="美股板块 ETF">
+                <option value="SMH">SMH (半导体ETF)</option>
+                <option value="XLE">XLE (能源ETF)</option>
+              </optgroup>
+              <optgroup label="国内跨境 ETF">
+                <option value="513100.SS">513100.SS (国内纳指ETF)</option>
+                <option value="518880.SS">518880.SS (国内黄金ETF)</option>
+                <option value="511010.SS">511010.SS (国内国债ETF)</option>
+              </optgroup>
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="symbols">ETF 标的池 (逗号分隔)</label>
+            <input id="symbols" type="text" value="QQQ,SPY,GLD,TLT" placeholder="QQQ,SPY,GLD,TLT 或 513100.SS,518880.SS,511010.SS" />
+          </div>
+
+          <div class="field">
+            <label for="source">数据来源</label>
+            <select id="source">
+              <option value="auto" selected>真实行情 (Yahoo 5年真数据 / 本地缓存)</option>
+              <option value="demo">离线演示数据 (仅测试用)</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="capital">初始本金 (元/美元)</label>
+            <input id="capital" type="number" min="100" step="100" value="1000" />
+          </div>
+
+          <div class="field">
+            <label for="minFee">单笔最低手续费 (对比5元陷阱)</label>
+            <select id="minFee">
+              <option value="0">0 元 (免五 / 低佣ETF)</option>
+              <option value="5">5 元 (传统券商最低5元陷阱)</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="stopLoss">单笔硬止损线</label>
+            <select id="stopLoss">
+              <option value="0">不设止损 0%</option>
+              <option value="0.05">跌 5% 强平</option>
+              <option value="0.06" selected>跌 6% 强平 (默认)</option>
+              <option value="0.08">跌 8% 强平</option>
+              <option value="0.10">跌 10% 强平</option>
+            </select>
+          </div>
+
+          <div class="field" id="fastField">
+            <label for="fast">快均线 (日)</label>
+            <input id="fast" type="number" min="2" max="120" value="20" />
+          </div>
+
+          <div class="field" id="slowField">
+            <label for="slow">慢均线 (日)</label>
+            <input id="slow" type="number" min="5" max="250" value="60" />
+          </div>
+
+          <div class="field" id="inverseField">
+            <label>反向ETF做空</label>
+            <label class="field-check" for="inverse">
+              <input id="inverse" type="checkbox" />
+              <span>允许空头/反向</span>
+            </label>
+          </div>
+
+          <div class="field">
+            <label>&nbsp;</label>
+            <button id="runBtn" class="btn-primary" type="button">
+              <span class="spinner"></span>
+              <span>运行手动体检与回测</span>
+            </button>
           </div>
         </div>
       </div>
 
-      <div id="impactSummaryPlain" class="action-reason" style="border-left-color: var(--cyan);">
-        等待加载 24 因子五维多面体综合研判结论...
-      </div>
-
-      <div id="impactLatentAlerts" class="latent-alerts-box" role="status"></div>
-
-      <div id="impactDimensionsGrid" class="dimensions-grid"></div>
-
-      <div id="impactAnalogueBox" class="analogue-box" style="display:none;"></div>
-
-      <div class="factor-filter-bar">
-        <div id="impactFilterTabs" class="factor-filter-tabs" role="tablist" aria-label="24因子维度筛选"></div>
-        <button id="impactFactorsToggleBtn" class="btn-tab" type="button">收起明细</button>
-      </div>
-
-      <div id="impactFactorsList" class="impact-factors-list">
-        <div class="factor-item"><div class="factor-reason">等待拆解 24 因子信号...</div></div>
-      </div>
-    </section>
-
-    <!-- Beginner Card 3: Clean Comparison Chart -->
-    <section class="card" style="margin-top:16px;" aria-label="优选方案走势对比图">
-      <div class="card-header">
-        <div>
-          <h2 class="card-title">历史模拟走势对比图（优选方案 vs 一直拿着不动）</h2>
-          <p class="card-subtitle" id="chartSubtitle">蓝线为系统优选方案净值，灰虚线为一直拿着不动；下方附标的 K 线与买卖点</p>
+      <div class="panel">
+        <div class="panel-head">
+          <h2 class="panel-title">核心绩效指标</h2>
         </div>
-        <div class="chart-legend">
-          <span class="legend-item"><span class="legend-swatch" style="background:#38bdf8;"></span>优选方案净值</span>
-          <span class="legend-item"><span class="legend-swatch" style="background:#94a3b8;"></span>一直拿着不动</span>
-          <span class="legend-item"><span class="legend-swatch" style="background:#10b981;"></span>买入点</span>
-          <span class="legend-item"><span class="legend-swatch" style="background:#ef4444;"></span>卖出点</span>
-        </div>
-      </div>
-
-      <div id="equityChartBox" class="chart-box" aria-label="策略净值与基准对比图"></div>
-      <div id="klineChartBox" class="chart-box secondary" aria-label="标的K线与买卖点图"></div>
-    </section>
-
-    <!-- Collapsible Expert Drawer (All Advanced Quant Tooling Preserved) -->
-    <details id="expertDrawer" class="expert-drawer">
-      <summary>
-        <span>🔬 展开专业量化体检细节与手动调参（内部工具视图）</span>
-        <span class="muted" style="font-size:12px;">含手动参数、夏普/Alpha/凯利、3方案样本外对比、相关性热力图与硬风控明细</span>
-      </summary>
-      <div class="expert-drawer-body">
-        <!-- Controls Bar -->
-        <section class="card" aria-label="策略参数控制栏">
-          <div class="preset-bar">
-            <div class="preset-group" role="group" aria-label="标的池一键预设">
-              <span class="preset-label">一键切换标的池：</span>
-              <button id="presetUS" class="btn-tab active" type="button" title="QQQ,SPY,GLD,TLT">美股ETF池</button>
-              <button id="presetCN" class="btn-tab" type="button" title="513100.SS,518880.SS,511010.SS">国内跨境ETF池</button>
-              <button id="presetSector" class="btn-tab" type="button" title="SMH,XLE,GLD,TLT (半导体/能源/黄金/美债)">美股板块池</button>
-            </div>
-            <span class="card-subtitle">支持美股 ETF 与 1000 元级国内跨境 ETF 5年真实行情手动回测</span>
-          </div>
-
-          <div class="controls-grid">
-            <div class="field">
-              <label for="strategy">策略模式</label>
-              <select id="strategy">
-                <option value="trend_ma">单标的趋势均线 (trend_ma)</option>
-                <option value="dual_momentum">多ETF双动量轮动 (dual_momentum)</option>
-              </select>
-            </div>
-
-            <div class="field" id="symbolField">
-              <label for="symbol">主标的 (趋势策略)</label>
-              <select id="symbol">
-                <optgroup label="美股 ETF">
-                  <option value="QQQ">QQQ (纳斯达克100)</option>
-                  <option value="SPY">SPY (标普500)</option>
-                  <option value="GLD">GLD (黄金ETF)</option>
-                  <option value="TLT">TLT (20年美债)</option>
-                </optgroup>
-                <optgroup label="美股板块 ETF">
-                  <option value="SMH">SMH (半导体ETF)</option>
-                  <option value="XLE">XLE (能源ETF)</option>
-                </optgroup>
-                <optgroup label="国内跨境 ETF">
-                  <option value="513100.SS">513100.SS (国内纳指ETF)</option>
-                  <option value="518880.SS">518880.SS (国内黄金ETF)</option>
-                  <option value="511010.SS">511010.SS (国内国债ETF)</option>
-                </optgroup>
-              </select>
-            </div>
-
-            <div class="field">
-              <label for="symbols">ETF 标的池 (逗号分隔)</label>
-              <input id="symbols" type="text" value="QQQ,SPY,GLD,TLT" placeholder="QQQ,SPY,GLD,TLT 或 513100.SS,518880.SS,511010.SS" />
-            </div>
-
-            <div class="field">
-              <label for="source">数据来源</label>
-              <select id="source">
-                <option value="auto" selected>真实行情 (Yahoo 5年真数据 / 本地缓存)</option>
-                <option value="demo">离线演示数据 (仅测试用)</option>
-              </select>
-            </div>
-
-            <div class="field">
-              <label for="capital">初始本金 (元/美元)</label>
-              <input id="capital" type="number" min="100" step="100" value="1000" />
-            </div>
-
-            <div class="field">
-              <label for="minFee">单笔最低手续费 (对比5元陷阱)</label>
-              <select id="minFee">
-                <option value="0">0 元 (免五 / 低佣ETF)</option>
-                <option value="5">5 元 (传统券商最低5元陷阱)</option>
-              </select>
-            </div>
-
-            <div class="field">
-              <label for="stopLoss">单笔硬止损线</label>
-              <select id="stopLoss">
-                <option value="0">不设止损 0%</option>
-                <option value="0.05">跌 5% 强平</option>
-                <option value="0.06" selected>跌 6% 强平 (默认)</option>
-                <option value="0.08">跌 8% 强平</option>
-                <option value="0.10">跌 10% 强平</option>
-              </select>
-            </div>
-
-            <div class="field" id="fastField">
-              <label for="fast">快均线 (日)</label>
-              <input id="fast" type="number" min="2" max="120" value="20" />
-            </div>
-
-            <div class="field" id="slowField">
-              <label for="slow">慢均线 (日)</label>
-              <input id="slow" type="number" min="5" max="250" value="60" />
-            </div>
-
-            <div class="field" id="inverseField">
-              <label>反向ETF做空</label>
-              <label class="field-check" for="inverse">
-                <input id="inverse" type="checkbox" />
-                <span>允许空头/反向</span>
-              </label>
-            </div>
-
-            <div class="field">
-              <label>&nbsp;</label>
-              <button id="runBtn" class="btn-primary" type="button">
-                <span class="spinner"></span>
-                <span>运行手动体检与回测</span>
-              </button>
-            </div>
-          </div>
-        </section>
-
-        <!-- KPI Summary Strip -->
         <section class="kpi-grid" aria-label="核心绩效指标">
           <div class="kpi-card">
             <div class="kpi-label"><span>策略总收益</span><span id="kpiStrategyTag" class="muted">--</span></div>
@@ -1760,88 +1699,83 @@
             <div id="kpiFeePct" class="kpi-sub">占初始本金比例: --</div>
           </div>
         </section>
+      </div>
 
-        <!-- 3-Candidate Auto-Selection Comparison Table -->
-        <section class="card" style="margin-top:16px;" aria-label="3套候选策略样本外比武明细">
-          <div class="card-header">
-            <div>
-              <h2 class="card-title">3 套候选策略样本外比武明细（严格按样本外稳定性排序）</h2>
-              <p class="card-subtitle">只看样本外（后 30% 未见行情）夏普、回撤与过拟合预警，拒绝历史拟合虚高</p>
-            </div>
+      <div class="panel">
+        <div class="panel-head">
+          <div>
+            <h2 class="panel-title">3 套候选策略样本外比武明细</h2>
+            <p class="panel-sub">严格按样本外稳定性排序：只看后 30% 未见行情的夏普、回撤与过拟合预警，拒绝历史拟合虚高</p>
           </div>
-          <div class="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>排名</th>
-                  <th>候选方案</th>
-                  <th>样本外综合分</th>
-                  <th>样本外收益</th>
-                  <th>样本外夏普</th>
-                  <th>样本外最大回撤</th>
-                  <th>过拟合预警</th>
-                </tr>
-              </thead>
-              <tbody id="candidatesTableBody">
-                <tr><td colspan="7" class="muted">点击顶部板块按钮后自动展示 3 套方案对比...</td></tr>
-              </tbody>
-            </table>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>排名</th>
+                <th>候选方案</th>
+                <th>样本外综合分</th>
+                <th>样本外收益</th>
+                <th>样本外夏普</th>
+                <th>样本外最大回撤</th>
+                <th>过拟合预警</th>
+              </tr>
+            </thead>
+            <tbody id="candidatesTableBody">
+              <tr><td colspan="7" class="muted">点击顶部板块按钮后自动展示 3 套方案对比...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <div>
+            <h2 class="panel-title">策略体检卡（训练集 vs 样本外）</h2>
+            <p class="panel-sub">训练集(前70%) vs 样本外测试集(后30%)，严格防过拟合</p>
           </div>
-        </section>
+          <span id="overfitBadge" class="badge">等待体检</span>
+        </div>
 
-        <!-- Strategy Audit Card -->
-        <section class="card" style="margin-top:16px;">
-          <div class="card-header">
-            <div>
-              <h2 class="card-title">策略体检卡（训练集 vs 样本外）</h2>
-              <p class="card-subtitle">训练集(前70%) vs 样本外测试集(后30%) 严格防过拟合</p>
-            </div>
-            <span id="overfitBadge" class="badge">等待体检</span>
-          </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>体检维度</th>
+                <th>训练集 (历史拟合)</th>
+                <th>样本外 (真实考场)</th>
+              </tr>
+            </thead>
+            <tbody id="auditTableBody">
+              <tr><td colspan="3" class="muted">等待加载体检数据...</td></tr>
+            </tbody>
+          </table>
+        </div>
 
-          <div class="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>体检维度</th>
-                  <th>训练集 (历史拟合)</th>
-                  <th>样本外 (真实考场)</th>
-                </tr>
-              </thead>
-              <tbody id="auditTableBody">
-                <tr><td colspan="3" class="muted">等待加载体检数据...</td></tr>
-              </tbody>
-            </table>
-          </div>
+        <div id="auditNotes" class="notes-list"></div>
+      </div>
 
-          <div id="auditNotes" class="notes-list"></div>
-        </section>
-
-        <!-- Bottom Row: Correlation Matrix + Risk Gate & Paper Ledger -->
-        <section class="bottom-grid">
-          <!-- Correlation Matrix -->
-          <div class="card">
+      <div class="panel">
+        <div class="bottom-grid">
+          <div>
             <div class="card-header">
               <div>
-                <h2 class="card-title">相关性矩阵热力图（「拆穿伪分散」）</h2>
-                <p class="card-subtitle">日收益率相关性：越接近 +1.0 越同涨同跌，越接近 0 或负数越具分散价值</p>
+                <h2 class="panel-title">相关性矩阵热力图（拆穿伪分散）</h2>
+                <p class="panel-sub">日收益率相关性：越接近 +1.0 越同涨同跌，越接近 0 或负数越具分散价值</p>
               </div>
               <span id="corrWarnBadge" class="badge">--</span>
             </div>
-
             <div class="table-wrap" id="corrContainer">
               <p class="muted">加载中...</p>
             </div>
-
             <div id="corrWarnings" class="notes-list"></div>
           </div>
 
-          <!-- Hard Risk Gate + Paper Status -->
-          <div class="card">
+          <div>
             <div class="card-header">
               <div>
-                <h2 class="card-title">硬风控门禁 &amp; 模拟盘状态</h2>
-                <p class="card-subtitle">代码级硬约束：KILL 熔断文件、最大回撤红线、连亏冷静期</p>
+                <h2 class="panel-title">硬风控门禁 &amp; 模拟盘状态</h2>
+                <p class="panel-sub">代码级硬约束：KILL 熔断文件、最大回撤红线、连亏冷静期</p>
               </div>
               <span id="riskVerdictBadge" class="badge">检查中</span>
             </div>
@@ -1867,35 +1801,34 @@
 
             <div id="riskReasons" class="notes-list"></div>
           </div>
-        </section>
-
-        <!-- Trades & Paper Orders Table -->
-        <section class="card" style="margin-top:16px;">
-          <div class="card-header">
-            <div>
-              <h2 class="card-title">交易明细记录</h2>
-              <p class="card-subtitle">每笔买卖价格、手续费与净盈亏一目了然</p>
-            </div>
-            <div style="display:flex; gap:8px;">
-              <button id="tabBacktestTrades" class="btn-tab active" type="button">本次回测明细</button>
-              <button id="tabPaperOrders" class="btn-tab" type="button">模拟盘历史订单</button>
-            </div>
-          </div>
-
-          <div class="table-wrap">
-            <table>
-              <thead id="tradesHead"></thead>
-              <tbody id="tradesBody">
-                <tr><td colspan="7" class="muted">暂无交易记录</td></tr>
-              </tbody>
-            </table>
-          </div>
-        </section>
+        </div>
       </div>
-    </details>
+
+      <div class="panel">
+        <div class="panel-head">
+          <div>
+            <h2 class="panel-title">交易明细记录</h2>
+            <p class="panel-sub">每笔买卖价格、手续费与净盈亏一目了然</p>
+          </div>
+          <div class="badge-row">
+            <button id="tabBacktestTrades" class="btn-tab active" type="button">本次回测明细</button>
+            <button id="tabPaperOrders" class="btn-tab" type="button">模拟盘历史订单</button>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead id="tradesHead"></thead>
+            <tbody id="tradesBody">
+              <tr><td colspan="7" class="muted">暂无交易记录</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
   </div>
 
-  <script>
+<script>
     (function () {
       "use strict";
 
@@ -1945,6 +1878,57 @@
 
       const $ = (id) => document.getElementById(id);
 
+      // ---- Theme (restrained dark / warm light) ----
+      const THEME_KEY = "qt-theme";
+
+      function cssVar(name, fallback) {
+        try {
+          const v = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+          return v || fallback;
+        } catch (_) {
+          return fallback;
+        }
+      }
+
+      function currentTheme() {
+        return document.documentElement.getAttribute("data-theme") === "light" ? "light" : "dark";
+      }
+
+      function applyTheme(theme, persist) {
+        const next = theme === "light" ? "light" : "dark";
+        if (next === "light") document.documentElement.setAttribute("data-theme", "light");
+        else document.documentElement.removeAttribute("data-theme");
+        if (persist) {
+          try { localStorage.setItem(THEME_KEY, next); } catch (_) {}
+        }
+        const btn = $("themeToggleBtn");
+        if (btn) btn.textContent = next === "light" ? "深色" : "浅色";
+        if (state.backtestData) {
+          renderCharts(
+            state.backtestData.bars || [],
+            state.backtestData.equity_curve || [],
+            state.backtestData.trades || []
+          );
+        }
+      }
+
+      function toggleTheme() {
+        applyTheme(currentTheme() === "light" ? "dark" : "light", true);
+      }
+
+      // ---- Horizontal tabs ----
+      function activateTab(key) {
+        const target = key || "causality";
+        document.querySelectorAll(".main-tab").forEach((btn) => {
+          const on = btn.getAttribute("data-tab") === target;
+          btn.classList.toggle("active", on);
+          btn.setAttribute("aria-selected", on ? "true" : "false");
+        });
+        document.querySelectorAll(".tab-panel").forEach((panel) => {
+          panel.classList.toggle("active", panel.getAttribute("data-panel") === target);
+        });
+      }
+
       function updateStrategyControls() {
         const isTrend = $("strategy").value === "trend_ma";
         $("symbolField").style.opacity = isTrend ? "1" : "0.45";
@@ -1989,6 +1973,20 @@
       }
 
       // ---- Canvas Fallback Chart Engine (works 100% offline) ----
+      function chartPalette() {
+        return {
+          bg: cssVar("--chart-bg", "#12151a"),
+          grid: cssVar("--chart-grid", "rgba(255,255,255,0.05)"),
+          border: cssVar("--chart-border", "rgba(255,255,255,0.10)"),
+          text: cssVar("--text-3", "#6b7280"),
+          accent: cssVar("--accent", "#3b82f6"),
+          bench: cssVar("--text-3", "#6b7280"),
+          green: cssVar("--green", "#10b981"),
+          red: cssVar("--red", "#ef4444"),
+          accentFill: cssVar("--chart-accent-fill", "rgba(59,130,246,0.16)"),
+        };
+      }
+
       function drawFallbackEquityChart(container, equityCurve, trades) {
         container.innerHTML = "";
         const canvas = document.createElement("canvas");
@@ -2004,11 +2002,12 @@
         const ctx = canvas.getContext("2d");
         ctx.scale(dpr, dpr);
 
-        ctx.fillStyle = "#0e131d";
+        const pal = chartPalette();
+        ctx.fillStyle = pal.bg;
         ctx.fillRect(0, 0, w, h);
 
         if (!equityCurve || equityCurve.length < 2) {
-          ctx.fillStyle = "#94a3b8";
+          ctx.fillStyle = pal.text;
           ctx.font = "13px sans-serif";
           ctx.fillText("暂无足够净值数据可绘制", 20, h / 2);
           return;
@@ -2031,8 +2030,8 @@
         const yAt = (v) => pad.top + (1 - (v - minV) / (maxV - minV)) * plotH;
 
         // Gridlines & right Y-axis labels
-        ctx.strokeStyle = "rgba(148,163,184,0.12)";
-        ctx.fillStyle = "#64748b";
+        ctx.strokeStyle = pal.grid;
+        ctx.fillStyle = pal.text;
         ctx.font = "11px monospace";
         ctx.lineWidth = 1;
         for (let g = 0; g <= 4; g++) {
@@ -2055,7 +2054,7 @@
         }
 
         // Benchmark line
-        ctx.strokeStyle = "#94a3b8";
+        ctx.strokeStyle = pal.bench;
         ctx.lineWidth = 1.5;
         ctx.setLineDash([4, 3]);
         ctx.beginPath();
@@ -2067,7 +2066,7 @@
         ctx.setLineDash([]);
 
         // Strategy equity line
-        ctx.strokeStyle = "#38bdf8";
+        ctx.strokeStyle = pal.accent;
         ctx.lineWidth = 2;
         ctx.beginPath();
         eqVals.forEach((v, i) => {
@@ -2087,7 +2086,7 @@
           const isBuy = side.includes("BUY") || side.includes("LONG");
           const x = xAt(idx);
           const y = yAt(eqVals[idx]);
-          ctx.fillStyle = isBuy ? "#10b981" : "#ef4444";
+          ctx.fillStyle = isBuy ? pal.green : pal.red;
           ctx.beginPath();
           if (isBuy) {
             ctx.moveTo(x, y - 7);
@@ -2118,11 +2117,12 @@
         const ctx = canvas.getContext("2d");
         ctx.scale(dpr, dpr);
 
-        ctx.fillStyle = "#0e131d";
+        const pal = chartPalette();
+        ctx.fillStyle = pal.bg;
         ctx.fillRect(0, 0, w, h);
 
         if (!bars || bars.length < 2) {
-          ctx.fillStyle = "#94a3b8";
+          ctx.fillStyle = pal.text;
           ctx.font = "13px sans-serif";
           ctx.fillText("暂无 K 线数据", 20, h / 2);
           return;
@@ -2148,8 +2148,8 @@
         const bodyW = Math.max(2, Math.min(8, step * 0.65));
         const yAt = (v) => pad.top + (1 - (v - minP) / (maxP - minP)) * plotH;
 
-        ctx.strokeStyle = "rgba(148,163,184,0.12)";
-        ctx.fillStyle = "#64748b";
+        ctx.strokeStyle = pal.grid;
+        ctx.fillStyle = pal.text;
         ctx.font = "11px monospace";
         for (let g = 0; g <= 3; g++) {
           const v = minP + ((maxP - minP) * g) / 3;
@@ -2166,7 +2166,7 @@
           const cx = pad.left + i * step + step / 2;
           dateToX.set(String(b.date).slice(0, 10), { x: cx, high: b.high, low: b.low });
           const up = b.close >= b.open;
-          const color = up ? "#10b981" : "#ef4444";
+          const color = up ? pal.green : pal.red;
           ctx.strokeStyle = color;
           ctx.fillStyle = color;
           ctx.lineWidth = 1;
@@ -2185,7 +2185,7 @@
         // Date labels
         [0, Math.floor(view.length / 2), view.length - 1].forEach((idx) => {
           const cx = pad.left + idx * step + step / 2;
-          ctx.fillStyle = "#64748b";
+          ctx.fillStyle = pal.text;
           ctx.fillText(String(view[idx].date).slice(0, 10), Math.max(pad.left, Math.min(cx - 28, w - pad.right - 60)), h - 7);
         });
 
@@ -2196,7 +2196,7 @@
           if (!pos) return;
           const side = String(tr.side || tr.action || "").toUpperCase();
           const isBuy = side.includes("BUY") || side.includes("LONG");
-          ctx.fillStyle = isBuy ? "#10b981" : "#ef4444";
+          ctx.fillStyle = isBuy ? pal.green : pal.red;
           const y = isBuy ? yAt(pos.low) + 9 : yAt(pos.high) - 9;
           ctx.beginPath();
           ctx.arc(pos.x, y, 3.5, 0, Math.PI * 2);
@@ -2234,18 +2234,19 @@
         eqBox.innerHTML = "";
         klBox.innerHTML = "";
 
+        const pal = chartPalette();
         const commonOpts = {
           layout: {
-            background: { color: "#0e131d" },
-            textColor: "#94a3b8",
+            background: { color: pal.bg },
+            textColor: pal.text,
             fontSize: 11,
           },
           grid: {
-            vertLines: { color: "rgba(148, 163, 184, 0.08)" },
-            horzLines: { color: "rgba(148, 163, 184, 0.08)" },
+            vertLines: { color: pal.grid },
+            horzLines: { color: pal.grid },
           },
-          rightPriceScale: { borderColor: "rgba(148, 163, 184, 0.16)" },
-          timeScale: { borderColor: "rgba(148, 163, 184, 0.16)" },
+          rightPriceScale: { borderColor: pal.border },
+          timeScale: { borderColor: pal.border },
           crosshair: { mode: 1 },
         };
 
@@ -2258,15 +2259,15 @@
         state.lwEquityChart = eqChart;
 
         const stratSeries = eqChart.addAreaSeries({
-          lineColor: "#38bdf8",
-          topColor: "rgba(56, 189, 248, 0.28)",
-          bottomColor: "rgba(56, 189, 248, 0.0)",
+          lineColor: pal.accent,
+          topColor: pal.accentFill,
+          bottomColor: cssVar("--chart-accent-fill-0", "rgba(59,130,246,0)"),
           lineWidth: 2,
           title: "策略净值",
         });
 
         const benchSeries = eqChart.addLineSeries({
-          color: "#94a3b8",
+          color: pal.bench,
           lineWidth: 1.5,
           lineStyle: 2,
           title: "买入持有基准",
@@ -2299,7 +2300,7 @@
           markers.push({
             time: t,
             position: isBuy ? "belowBar" : "aboveBar",
-            color: isBuy ? "#10b981" : "#ef4444",
+            color: isBuy ? pal.green : pal.red,
             shape: isBuy ? "arrowUp" : "arrowDown",
             text: isBuy ? "买" : "卖",
           });
@@ -2319,11 +2320,11 @@
         state.lwKlineChart = klChart;
 
         const candleSeries = klChart.addCandlestickSeries({
-          upColor: "#10b981",
-          downColor: "#ef4444",
+          upColor: pal.green,
+          downColor: pal.red,
           borderVisible: false,
-          wickUpColor: "#10b981",
-          wickDownColor: "#ef4444",
+          wickUpColor: pal.green,
+          wickDownColor: pal.red,
         });
 
         const candleData = dedupByDate(bars, (b, t) => ({
@@ -3618,6 +3619,14 @@
       }
 
       // ---- Event Wiring ----
+      document.querySelectorAll(".main-tab").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          activateTab(btn.getAttribute("data-tab") || "causality");
+        });
+      });
+      if ($("themeToggleBtn")) {
+        $("themeToggleBtn").addEventListener("click", toggleTheme);
+      }
       document.querySelectorAll(".sector-btn").forEach((btn) => {
         btn.addEventListener("click", () => {
           const sid = btn.getAttribute("data-sector") || "us_core";
@@ -3686,6 +3695,8 @@
       });
 
       window.addEventListener("DOMContentLoaded", () => {
+        applyTheme(currentTheme(), false);
+        activateTab("causality");
         updateStrategyControls();
         fetchHealth();
         fetchRiskAndPaper();
