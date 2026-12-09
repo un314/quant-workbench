@@ -18,6 +18,7 @@ from quant_workbench.advisor import SECTOR_PRESETS, auto_recommend_for_sector
 from quant_workbench.audit import correlation_matrix, walk_forward_audit
 from quant_workbench.backtest import run_dual_momentum_backtest, run_trend_ma_backtest
 from quant_workbench.data import DEFAULT_UNIVERSE, fetch_realtime_quotes, load_bars, load_universe
+from quant_workbench.notify import send_feishu_quant_report
 from quant_workbench.paper import PaperLedger
 from quant_workbench.risk import RiskConfig, evaluate_risk_gate
 
@@ -306,6 +307,110 @@ def _cmd_serve(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_report(args: argparse.Namespace) -> int:
+    events = [e.strip().lower() for e in (args.events or "").split(",") if e.strip()]
+    result = auto_recommend_for_sector(
+        sector_id=args.sector,
+        capital=args.capital,
+        min_commission=args.min_fee,
+        source=args.source,
+        cache_db=args.db,
+        base_dir=args.base_dir,
+        external_events=events,
+    )
+    feishu_res: dict[str, Any] | None = None
+    if args.feishu:
+        feishu_res = send_feishu_quant_report(
+            result,
+            config_path=args.config,
+            dry_run=args.dry_run,
+        )
+
+    if args.json:
+        output = dict(result)
+        if feishu_res is not None:
+            output["feishu_report"] = feishu_res
+        print(json.dumps(output, ensure_ascii=False, indent=2))
+        if feishu_res is not None and not args.dry_run and not feishu_res.get("ok"):
+            return 1
+        return 0
+
+    fp = result["final_plan"]
+    trace = result.get("strategy_trace") or {}
+    news = result.get("news_pulse") or []
+    sandbox = result.get("capital_sandbox") or {}
+    print(f"=== 全链路闭环日报：{fp['sector_name']} ({result['source']}) ===")
+    print(f"数据截止   : {fp['as_of_date']} | 胜出方案: {fp['chosen_strategy_name']}")
+    print(
+        f"今日行动   : {fp['action_direction']} · {fp['target_symbol']} "
+        f"| 金额 {fp['suggested_amount']:.2f} (约 {fp['suggested_shares']:.2f} 份, 仓位 {fp['position_pct'] * 100:.1f}%)"
+    )
+    print(f"硬止损价   : {fp['stop_loss_price'] if fp['stop_loss_price'] is not None else '无需设置'}")
+    print(f"失效边界   : {fp.get('invalidation_condition', '')}")
+    if trace:
+        print(f"\n--- 数据到策略可追溯总览 (核心驱动 {trace.get('core_drivers_count', 0)} 项 | 过滤噪音 {trace.get('filtered_noise_count', 0)} 项) ---")
+        print(trace.get("trace_summary_plain", ""))
+        noise_items = trace.get("noise_items") or []
+        if noise_items:
+            print("已过滤噪音明细:")
+            for item in noise_items[:5]:
+                print(f"  - [{item.get('source_name', '')}] {item.get('why_filtered', '')}")
+    if news:
+        print(f"\n--- 市场新闻脉冲 ({len(news)} 条) ---")
+        for n in news[:5]:
+            print(f"  [{n['relevance']}/{n['sentiment']}] {n['title']} -> {n['impact_note']}")
+    if sandbox:
+        print(f"\n--- 五方资本博弈均衡：{sandbox.get('overall_mood', '')} ---")
+        print(sandbox.get("equilibrium_summary", ""))
+    if feishu_res is not None:
+        print(f"\n[Feishu] {feishu_res.get('message', '')}")
+        if not args.dry_run and not feishu_res.get("ok"):
+            return 1
+    print(f"\n提示：{fp['disclaimer']}")
+    return 0
+
+
+def _cmd_paper_record(args: argparse.Namespace) -> int:
+    ledger = PaperLedger(db_path=args.db, initial_capital=args.capital)
+    try:
+        order = ledger.record_order(
+            symbol=args.symbol,
+            side=args.side,
+            price=args.price,
+            shares=args.shares,
+            fee=args.fee,
+            note=args.note,
+        )
+    except ValueError as exc:
+        if args.json:
+            print(json.dumps({"ok": False, "error": str(exc)}, ensure_ascii=False))
+        else:
+            print(f"ERROR: {exc}", file=sys.stderr)
+        return 1
+
+    status = ledger.status()
+    history = ledger.history(limit=args.limit)
+    payload = {
+        "ok": True,
+        "mode": "paper-only",
+        "order": order,
+        "status": status,
+        "history": history,
+    }
+    if args.json:
+        print(json.dumps(payload, ensure_ascii=False, indent=2))
+        return 0
+
+    print("=== Paper Order Recorded (Paper-Only) ===")
+    print(
+        f"Order #{order['id']}: {order['side']} {order['shares']} {order['symbol']} "
+        f"@ {order['price']:.4f} (Fee: {order['fee']:.2f})"
+    )
+    print(f"Cash After      : {status['cash']:.2f}")
+    print(f"Equity Estimate : {status['equity_estimate']:.2f}")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="quant-workbench",
@@ -406,6 +511,41 @@ def build_parser() -> argparse.ArgumentParser:
     p_sv.add_argument("--port", type=int, default=8765)
     p_sv.add_argument("--db", default="data/quant.db")
     p_sv.set_defaults(func=_cmd_serve)
+
+    # report
+    p_rp = sub.add_parser(
+        "report",
+        help="Generate full closed-loop quant report and optionally send Feishu card",
+    )
+    p_rp.add_argument("--sector", choices=list(SECTOR_PRESETS.keys()), default="us_core")
+    p_rp.add_argument("--capital", type=float, default=1000.0)
+    p_rp.add_argument("--min-fee", type=float, default=0.0)
+    p_rp.add_argument("--source", choices=["auto", "demo", "cache", "yahoo"], default="auto")
+    p_rp.add_argument("--events", default="")
+    p_rp.add_argument("--feishu", action="store_true")
+    p_rp.add_argument("--dry-run", action="store_true")
+    p_rp.add_argument("--config", default=None)
+    p_rp.add_argument("--db", default="data/quant.db")
+    p_rp.add_argument("--base-dir", default=".")
+    p_rp.add_argument("--json", action="store_true")
+    p_rp.set_defaults(func=_cmd_report)
+
+    # paper-record
+    p_pr = sub.add_parser(
+        "paper-record",
+        help="Record a simulated BUY or SELL order into the PaperLedger SQLite database",
+    )
+    p_pr.add_argument("--symbol", required=True)
+    p_pr.add_argument("--side", required=True, choices=["BUY", "SELL", "buy", "sell"])
+    p_pr.add_argument("--price", type=float, required=True)
+    p_pr.add_argument("--shares", type=float, required=True)
+    p_pr.add_argument("--fee", type=float, default=0.0)
+    p_pr.add_argument("--note", default="")
+    p_pr.add_argument("--capital", type=float, default=1000.0)
+    p_pr.add_argument("--limit", type=int, default=20)
+    p_pr.add_argument("--db", default="data/quant.db")
+    p_pr.add_argument("--json", action="store_true")
+    p_pr.set_defaults(func=_cmd_paper_record)
 
     return parser
 

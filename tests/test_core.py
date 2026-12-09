@@ -19,9 +19,11 @@ if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 
 import cli
+import quant_workbench
 from quant_workbench.advisor import (
     SECTOR_PRESETS,
     auto_recommend_for_sector,
+    build_strategy_traceability,
     simulate_tomorrow_crowd,
 )
 from quant_workbench.audit import (
@@ -41,6 +43,7 @@ from quant_workbench.data import (
     MACRO_BAROMETER_SYMBOLS,
     _save_realtime_quote,
     detect_anomalies,
+    fetch_market_news_pulse,
     fetch_realtime_quotes,
     generate_demo_bars,
     load_bars,
@@ -49,6 +52,7 @@ from quant_workbench.data import (
     merge_realtime_bar,
 )
 from quant_workbench.factors import FACTOR_REGISTRY, evaluate_comprehensive_impact
+from quant_workbench.notify import send_feishu_quant_report
 from quant_workbench.paper import PaperLedger
 from quant_workbench.risk import RiskConfig, evaluate_risk_gate
 from quant_workbench.sandbox import simulate_capital_game
@@ -504,6 +508,8 @@ class TestAdvisorModule(unittest.TestCase):
                     "macro_snapshot",
                     "decision_chain",
                     "realtime_quotes",
+                    "news_pulse",
+                    "strategy_trace",
                 ):
                     self.assertIn(key, rec)
                 self.assertLessEqual(fp["effective_position_pct"], 0.25 + 1e-9)
@@ -839,6 +845,222 @@ class TestRealtimeAndFactors(unittest.TestCase):
         self.assertTrue(sandbox["equilibrium_summary"])
         self.assertGreaterEqual(sandbox["position_multiplier"], 0.45)
         self.assertLessEqual(sandbox["position_multiplier"], 1.0)
+
+
+class TestV060ClosedLoopTraceabilityAndNotify(unittest.TestCase):
+    def test_version_is_0_6_0(self) -> None:
+        self.assertEqual(quant_workbench.__version__, "0.6.0")
+
+    def test_fetch_market_news_pulse_demo_and_rss_offline_safety(self) -> None:
+        from unittest import mock
+        import urllib.error
+
+        items = fetch_market_news_pulse(["QQQ", "SPY", "TLT"], source="demo")
+        self.assertGreaterEqual(len(items), 4)
+        for item in items:
+            self.assertTrue(item["title"])
+            self.assertTrue(item["source"])
+            self.assertTrue(item["published_at"])
+            self.assertIn(item["sentiment"], {"正面", "中性", "负面"})
+            self.assertIn(item["relevance"], {"高", "中", "噪音"})
+            self.assertTrue(item["impact_note"])
+        self.assertTrue(any(it["relevance"] == "噪音" for it in items))
+        self.assertTrue(any(it["relevance"] == "高" for it in items))
+
+        # Live RSS network error gracefully falls back to []
+        with mock.patch("urllib.request.urlopen", side_effect=urllib.error.URLError("offline")):
+            self.assertEqual(fetch_market_news_pulse(["QQQ", "SPY"], source="live"), [])
+
+        # Live RSS parses XML and classifies clickbait/rumors as 噪音
+        sample_rss = (
+            '<?xml version="1.0" encoding="UTF-8"?>'
+            "<rss><channel>"
+            "<item><title>QQQ rallies on Fed rate cut hopes and AI growth</title><pubDate>2026-12-09</pubDate></item>"
+            "<item><title>Shocking secret trick for 100x meme coin guaranteed profit rumor</title><pubDate>2026-12-09</pubDate></item>"
+            "</channel></rss>"
+        ).encode("utf-8")
+
+        class _FakeResp:
+            def __enter__(self) -> "_FakeResp":
+                return self
+
+            def __exit__(self, *args: object) -> None:
+                return None
+
+            def read(self) -> bytes:
+                return sample_rss
+
+        with mock.patch("urllib.request.urlopen", return_value=_FakeResp()):
+            parsed = fetch_market_news_pulse(["QQQ", "SPY"], source="live")
+        self.assertEqual(len(parsed), 2)
+        self.assertEqual(parsed[0]["sentiment"], "正面")
+        self.assertEqual(parsed[0]["relevance"], "高")
+        self.assertEqual(parsed[1]["relevance"], "噪音")
+
+    def test_build_strategy_traceability_maps_all_factors_and_noise(self) -> None:
+        rec = auto_recommend_for_sector("cn_etf", capital=1000.0, source="demo")
+        trace = build_strategy_traceability(
+            rec["impact_model"],
+            rec["capital_sandbox"],
+            rec["risk"],
+            rec["final_plan"],
+            news_pulse=rec["news_pulse"],
+        )
+        valid_categories = {"核心驱动", "潜伏预警", "风控约束", "已过滤噪音"}
+        valid_levers = {"方向判定", "仓位调节", "止损与边界", "标的轮动", "降权过滤（未干扰策略）"}
+
+        rows = trace["rows"]
+        # At least 24 factors + sandbox + risk + news_pulse items
+        self.assertGreaterEqual(len(rows), 24 + len(rec["news_pulse"]))
+        for r in rows:
+            self.assertTrue(r["source_name"])
+            self.assertTrue(r["raw_data"])
+            self.assertIn(r["category"], valid_categories)
+            self.assertIn(r["strategy_lever"], valid_levers)
+            self.assertIsInstance(r["impact_score"], float)
+            self.assertTrue(r["why_applied"])
+
+        # Every single one of the 24 factors must be represented in rows
+        row_sources = {r["source_name"] for r in rows}
+        for fac in rec["impact_model"]["factors"]:
+            self.assertIn(f"24因子·{fac['name']}", row_sources)
+
+        noise_items = trace["noise_items"]
+        self.assertGreaterEqual(len(noise_items), 2)
+        for n in noise_items:
+            self.assertEqual(n["category"], "已过滤噪音")
+            self.assertEqual(n["strategy_lever"], "降权过滤（未干扰策略）")
+            self.assertTrue(n["why_filtered"])
+
+        self.assertEqual(trace["filtered_noise_count"], len(noise_items))
+        self.assertEqual(
+            trace["core_drivers_count"],
+            sum(1 for r in rows if r["category"] == "核心驱动"),
+        )
+        self.assertTrue(trace["trace_summary_plain"])
+
+    def test_send_feishu_quant_report_dry_run_and_signing(self) -> None:
+        rec = auto_recommend_for_sector("us_core", capital=1000.0, source="demo")
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg_path = Path(tmp) / "company_config.local.json"
+            secret_sentinel = "super_secret_do_not_leak_123"
+            cfg_path.write_text(
+                json.dumps(
+                    {
+                        "feishu_webhook_url": "https://open.feishu.cn/open-apis/bot/v2/hook/fake-id",
+                        "feishu_secret": secret_sentinel,
+                    }
+                ),
+                encoding="utf-8",
+            )
+            res = send_feishu_quant_report(rec, config_path=str(cfg_path), dry_run=True)
+            self.assertTrue(res["ok"])
+            self.assertFalse(res["sent"])
+            self.assertTrue(res["dry_run"])
+            self.assertTrue(res["signed"])
+
+            payload = res["payload"]
+            self.assertEqual(payload["msg_type"], "interactive")
+            self.assertIn("timestamp", payload)
+            self.assertIn("sign", payload)
+
+            serialized = json.dumps(res, ensure_ascii=False)
+            self.assertNotIn(secret_sentinel, serialized)
+            self.assertNotIn("fake-id", serialized)
+            card_md = res["card"]["elements"][0]["text"]["content"]
+            self.assertIn("今日行动", card_md)
+            self.assertIn("核心驱动因子 TOP 3", card_md)
+            self.assertIn("已过滤噪音说明", card_md)
+            self.assertIn("五方资本博弈均衡", card_md)
+            self.assertIn("Paper-Only", card_md)
+
+    def test_cli_report_and_paper_record(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            db_path = str(Path(tmp) / "cli_v06.db")
+
+            buf_rep = io.StringIO()
+            with redirect_stdout(buf_rep):
+                rc_rep = cli.main(
+                    [
+                        "report",
+                        "--sector",
+                        "cn_etf",
+                        "--source",
+                        "demo",
+                        "--feishu",
+                        "--dry-run",
+                        "--db",
+                        db_path,
+                        "--base-dir",
+                        tmp,
+                        "--json",
+                    ]
+                )
+            self.assertEqual(rc_rep, 0)
+            rep_data = json.loads(buf_rep.getvalue())
+            self.assertEqual(rep_data["sector_id"], "cn_etf")
+            self.assertIn("news_pulse", rep_data)
+            self.assertIn("strategy_trace", rep_data)
+            self.assertIn("feishu_report", rep_data)
+            self.assertTrue(rep_data["feishu_report"]["dry_run"])
+            self.assertTrue(rep_data["feishu_report"]["ok"])
+
+            buf_buy = io.StringIO()
+            with redirect_stdout(buf_buy):
+                rc_buy = cli.main(
+                    [
+                        "paper-record",
+                        "--symbol",
+                        "513100.SS",
+                        "--side",
+                        "BUY",
+                        "--price",
+                        "1.5",
+                        "--shares",
+                        "100",
+                        "--fee",
+                        "0.5",
+                        "--note",
+                        "cli_test_buy",
+                        "--db",
+                        db_path,
+                        "--json",
+                    ]
+                )
+            self.assertEqual(rc_buy, 0)
+            buy_data = json.loads(buf_buy.getvalue())
+            self.assertTrue(buy_data["ok"])
+            self.assertEqual(buy_data["order"]["symbol"], "513100.SS")
+            self.assertEqual(buy_data["order"]["side"], "BUY")
+            self.assertAlmostEqual(buy_data["status"]["cash"], 849.5, places=2)
+
+            buf_sell = io.StringIO()
+            with redirect_stdout(buf_sell):
+                rc_sell = cli.main(
+                    [
+                        "paper-record",
+                        "--symbol",
+                        "513100.SS",
+                        "--side",
+                        "SELL",
+                        "--price",
+                        "1.6",
+                        "--shares",
+                        "50",
+                        "--fee",
+                        "0.5",
+                        "--note",
+                        "cli_test_sell",
+                        "--db",
+                        db_path,
+                        "--json",
+                    ]
+                )
+            self.assertEqual(rc_sell, 0)
+            sell_data = json.loads(buf_sell.getvalue())
+            self.assertTrue(sell_data["ok"])
+            self.assertEqual(len(sell_data["history"]), 2)
+            self.assertAlmostEqual(sell_data["status"]["cash"], 929.0, places=2)
 
 
 if __name__ == "__main__":

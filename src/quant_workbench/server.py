@@ -19,6 +19,7 @@ from .backtest import (
 )
 from .data import fetch_realtime_quotes, load_bars, load_macro_context, load_universe
 from .factors import evaluate_comprehensive_impact
+from .notify import send_feishu_quant_report
 from .paper import PaperLedger
 from .risk import RiskConfig, evaluate_risk_gate
 from .sandbox import simulate_capital_game
@@ -607,6 +608,161 @@ class QuantRequestHandler(BaseHTTPRequestHandler):
             self._send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
         except Exception as exc:  # noqa: BLE001
             self._send_json(HTTPStatus.INTERNAL_SERVER_ERROR, {"error": str(exc)})
+
+    def _read_json_body(self) -> dict[str, Any]:
+        raw_len = self.headers.get("Content-Length")
+        if raw_len is None or raw_len.strip() == "":
+            return {}
+        try:
+            content_len = int(raw_len)
+        except ValueError as exc:
+            raise ValueError("Invalid Content-Length header") from exc
+        if content_len < 0:
+            raise ValueError("Negative Content-Length header")
+        if content_len > 1_048_576:
+            raise ValueError("Request body exceeds 1MB limit")
+        if content_len == 0:
+            return {}
+        raw_bytes = self.rfile.read(content_len)
+        try:
+            decoded = json.loads(raw_bytes.decode("utf-8"))
+        except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+            raise ValueError("Request body must be valid UTF-8 JSON") from exc
+        if not isinstance(decoded, dict):
+            raise ValueError("Request JSON body must be an object")
+        return decoded
+
+    @staticmethod
+    def _parse_json_float(val: Any, name: str) -> float:
+        if val is None or isinstance(val, bool):
+            raise ValueError(f"{name} must be a valid number")
+        try:
+            num = float(val)
+        except (TypeError, ValueError) as exc:
+            raise ValueError(f"{name} must be a valid number") from exc
+        if not math.isfinite(num):
+            raise ValueError(f"{name} must be finite")
+        return num
+
+    def _handle_paper_order(self) -> None:
+        body = self._read_json_body()
+        raw_symbol = body.get("symbol")
+        if not isinstance(raw_symbol, str) or not raw_symbol.strip():
+            raise ValueError("symbol must be a non-empty string")
+        raw_side = body.get("side")
+        if not isinstance(raw_side, str) or raw_side.strip().upper() not in {"BUY", "SELL"}:
+            raise ValueError("side must be 'BUY' or 'SELL'")
+
+        price = self._parse_json_float(body.get("price"), "price")
+        shares = self._parse_json_float(body.get("shares"), "shares")
+        if price <= 0.0 or shares <= 0.0:
+            raise ValueError("price and shares must be positive")
+
+        raw_fee = body.get("fee", 0.0)
+        fee = 0.0 if raw_fee is None else self._parse_json_float(raw_fee, "fee")
+        if fee < 0.0:
+            raise ValueError("fee must be non-negative")
+
+        note = str(body.get("note") or "")
+        ledger = PaperLedger(db_path=self.server.db_path)
+        order = ledger.record_order(
+            symbol=raw_symbol.strip().upper(),
+            side=raw_side.strip().upper(),
+            price=price,
+            shares=shares,
+            fee=fee,
+            note=note,
+        )
+        self._send_json(
+            HTTPStatus.OK,
+            {
+                "ok": True,
+                "mode": "paper-only",
+                "order": order,
+                "status": ledger.status(),
+                "history": ledger.history(limit=50),
+            },
+        )
+
+    def _handle_notify_feishu(self) -> None:
+        body = self._read_json_body()
+        sector = str(body.get("sector") or "us_core").strip().lower()
+        if sector not in SECTOR_PRESETS:
+            valid = ", ".join(SECTOR_PRESETS.keys())
+            raise ValueError(f"Unknown sector: {sector}. Valid sectors: {valid}")
+
+        source = str(body.get("source") or "auto").strip().lower()
+        if source not in {"demo", "auto", "yahoo", "cache"}:
+            raise ValueError(f"Unsupported source: {source}")
+
+        raw_cap = body.get("capital")
+        capital = (
+            1000.0
+            if raw_cap is None
+            else max(10.0, min(1e9, self._parse_json_float(raw_cap, "capital")))
+        )
+        raw_fee = body.get("min_fee")
+        min_fee = (
+            0.0
+            if raw_fee is None
+            else max(0.0, min(1000.0, self._parse_json_float(raw_fee, "min_fee")))
+        )
+
+        raw_events = body.get("events")
+        if isinstance(raw_events, list):
+            events = [str(e).strip().lower() for e in raw_events if str(e).strip()][:10]
+        elif isinstance(raw_events, str):
+            events = _parse_events(raw_events)
+        elif raw_events is None:
+            events = []
+        else:
+            raise ValueError("events must be a list of strings or comma-separated string")
+
+        raw_dry = body.get("dry_run", False)
+        if isinstance(raw_dry, str):
+            dry_run = _safe_bool(raw_dry, False)
+        else:
+            dry_run = bool(raw_dry)
+
+        include_realtime = source not in {"demo", "cache"}
+        rec = auto_recommend_for_sector(
+            sector_id=sector,
+            capital=capital,
+            min_commission=min_fee,
+            source=source,
+            cache_db=self.server.db_path,
+            base_dir=self.server.base_dir,
+            include_realtime=include_realtime,
+            external_events=events,
+        )
+        res = send_feishu_quant_report(rec, dry_run=dry_run)
+        self._send_json(
+            HTTPStatus.OK,
+            {
+                "ok": bool(res.get("ok", False)),
+                "sent": bool(res.get("sent", False)),
+                "dry_run": bool(res.get("dry_run", dry_run)),
+                "message": str(res.get("message", "")),
+                "sector_id": sector,
+                "card": res.get("card"),
+            },
+        )
+
+    def do_POST(self) -> None:  # noqa: N802
+        parsed = urlparse(self.path)
+        path = parsed.path
+
+        try:
+            if path == "/api/paper/order":
+                self._handle_paper_order()
+            elif path == "/api/notify/feishu":
+                self._handle_notify_feishu()
+            else:
+                self._send_json(HTTPStatus.NOT_FOUND, {"error": f"Unknown API route: {path}"})
+        except ValueError as exc:
+            self._send_json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": str(exc)})
+        except Exception as exc:  # noqa: BLE001
+            self._send_json(HTTPStatus.INTERNAL_SERVER_ERROR, {"ok": False, "error": str(exc)})
 
 
 def create_server(

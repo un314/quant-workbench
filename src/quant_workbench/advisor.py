@@ -12,7 +12,7 @@ from .backtest import (
     run_dual_momentum_backtest,
     run_trend_ma_backtest,
 )
-from .data import Bar, fetch_realtime_quotes, load_macro_context, load_universe
+from .data import Bar, fetch_market_news_pulse, fetch_realtime_quotes, load_macro_context, load_universe
 from .factors import evaluate_comprehensive_impact
 from .risk import RiskConfig, evaluate_risk_gate
 from .sandbox import simulate_capital_game
@@ -460,6 +460,282 @@ def _resolve_action_direction(
     return "做多"
 
 
+_FACTOR_LEVER_MAP: dict[str, str] = {
+    "ma_trend_spread": "方向判定",
+    "momentum_20d": "方向判定",
+    "momentum_60d": "方向判定",
+    "trend_consistency": "方向判定",
+    "price_volume_alignment": "方向判定",
+    "intraday_clv": "方向判定",
+    "channel_breakout_pos": "标的轮动",
+    "cross_asset_corr_stress": "标的轮动",
+    "tech_cycle_proxy": "标的轮动",
+    "geopolitics_energy_proxy": "标的轮动",
+    "cross_border_basis": "标的轮动",
+    "downside_drawdown_slope": "止损与边界",
+    "intraday_range_stress": "止损与边界",
+    "overnight_gap_shock": "止损与边界",
+    "realized_vol_20d": "仓位调节",
+    "vol_acceleration": "仓位调节",
+    "volume_ratio_20d": "仓位调节",
+    "rsi_14_crowding": "仓位调节",
+    "ma20_mean_reversion": "仓位调节",
+    "vix_fear_gauge": "仓位调节",
+    "rates_bond_pressure": "仓位调节",
+    "usd_liquidity_pressure": "仓位调节",
+    "gold_safe_haven_flow": "仓位调节",
+    "external_macro_events": "仓位调节",
+}
+
+
+def build_strategy_traceability(
+    impact_model: dict[str, Any],
+    capital_sandbox: dict[str, Any],
+    risk_gate: dict[str, Any],
+    final_plan: dict[str, Any],
+    news_pulse: list[dict[str, Any]] | None = None,
+) -> dict[str, Any]:
+    """Map every 24-factor, capital sandbox, risk gate, and news pulse signal to strategy levers
+    and isolate filtered noise with plain-Chinese explanations.
+    """
+    rows: list[dict[str, Any]] = []
+    noise_items: list[dict[str, Any]] = []
+
+    # 1. Map EVERY factor in impact_model["factors"]
+    for fac in impact_model.get("factors") or []:
+        if not isinstance(fac, dict):
+            continue
+        fid = str(fac.get("id", ""))
+        fname = str(fac.get("name", fid))
+        dim_id = str(fac.get("dimension", ""))
+        score = float(fac.get("score", 0.0) or 0.0)
+        z_val = float(fac.get("z_score", 0.0) or 0.0)
+        eff = float(fac.get("effectiveness", 0.0) or 0.0)
+        eff_w = float(fac.get("effective_weight", 0.0) or 0.0)
+        low_util = bool(fac.get("low_utility", False))
+        weak_amp = bool(fac.get("weak_signal_amplified", False))
+        plain_reason = str(fac.get("plain_reason", "") or "").strip()
+
+        raw_data = (
+            f"得分 {score:+.2f} | Z={z_val:+.2f} | "
+            f"历史有效率 {eff * 100:.0f}% | 有效权重 {eff_w * 100:.1f}%"
+        )
+        source_name = f"24因子·{fname}"
+
+        if low_util:
+            category = "已过滤噪音"
+            strategy_lever = "降权过滤（未干扰策略）"
+            why_filtered = (
+                f"因子「{fname}」历史方向有效率仅 {eff * 100:.0f}%（或当前无有效外生/跨资产输入），"
+                f"未通过有效率审计，系统已将其权重压低至 {eff_w * 100:.1f}% 并隔离，避免无效噪音误导交易。"
+            )
+            why_applied = why_filtered
+            noise_items.append(
+                {
+                    "source_name": source_name,
+                    "raw_data": raw_data,
+                    "category": category,
+                    "strategy_lever": strategy_lever,
+                    "impact_score": round(score, 4),
+                    "why_filtered": why_filtered,
+                }
+            )
+        elif weak_amp:
+            category = "潜伏预警"
+            strategy_lever = _FACTOR_LEVER_MAP.get(fid, "仓位调节")
+            why_applied = (
+                f"触发弱信号非线性放大（|Z|={abs(z_val):.2f} 或与主趋势背离），"
+                f"直接作用于「{strategy_lever}」以提前提示拐点风险：{plain_reason}"
+            )
+        elif dim_id == "volatility_uncertainty" or fid in {"vix_fear_gauge", "external_macro_events"}:
+            category = "风控约束"
+            strategy_lever = _FACTOR_LEVER_MAP.get(fid, "止损与边界")
+            why_applied = (
+                f"波动与宏观约束信号（有效权重 {eff_w * 100:.1f}%）作用于「{strategy_lever}」：{plain_reason}"
+            )
+        else:
+            category = "核心驱动"
+            strategy_lever = _FACTOR_LEVER_MAP.get(fid, "方向判定")
+            why_applied = (
+                f"通过历史有效率审计（{eff * 100:.0f}%），驱动「{strategy_lever}」：{plain_reason}"
+            )
+
+        rows.append(
+            {
+                "source_name": source_name,
+                "raw_data": raw_data,
+                "category": category,
+                "strategy_lever": strategy_lever,
+                "impact_score": round(score, 4),
+                "why_applied": why_applied,
+            }
+        )
+
+    # 2. Map key capital_sandbox signals
+    mood = str(capital_sandbox.get("overall_mood", "冷清观望"))
+    sb_mult = float(capital_sandbox.get("position_multiplier", 1.0) or 1.0)
+    trap_warn = str(capital_sandbox.get("trap_warning", "") or "").strip()
+    eq_sum = str(capital_sandbox.get("equilibrium_summary", "") or "").strip()
+    sb_score = round(max(-1.0, min(1.0, (sb_mult - 0.75) * 2.0)), 4)
+
+    rows.append(
+        {
+            "source_name": "五方资本博弈·均衡状态",
+            "raw_data": f"博弈判定「{mood}」 | 仓位系数 {int(round(sb_mult * 100))}%",
+            "category": "风控约束" if (sb_mult < 0.85 or trap_warn) else "核心驱动",
+            "strategy_lever": "仓位调节",
+            "impact_score": sb_score,
+            "why_applied": (
+                f"五方逐利资本博弈将参考仓位系数值锁定在 {int(round(sb_mult * 100))}%（只紧不松）。"
+                + (trap_warn or eq_sum)
+            ),
+        }
+    )
+
+    participants = capital_sandbox.get("participants") or []
+    pmap = {str(p.get("id", "")): p for p in participants if isinstance(p, dict)}
+    inst = pmap.get("global_institutions")
+    retail = pmap.get("retail_investors")
+    if inst or retail:
+        inst_b = float((inst or {}).get("bias_score", 0.0) or 0.0)
+        retail_b = float((retail or {}).get("bias_score", 0.0) or 0.0)
+        spread = round(inst_b - retail_b, 4)
+        div_cat = "潜伏预警" if trap_warn or abs(spread) >= 0.35 else "核心驱动"
+        rows.append(
+            {
+                "source_name": "五方资本博弈·机构与散户分歧",
+                "raw_data": f"海外机构倾向 {inst_b:+.2f} | 场内散户情绪 {retail_b:+.2f}",
+                "category": div_cat,
+                "strategy_lever": "仓位调节",
+                "impact_score": round(inst_b, 4),
+                "why_applied": (
+                    "用于校验是否存在散户追高接盘或恐慌踩踏："
+                    + (trap_warn if trap_warn else "机构与散户情绪未见危险背离，按常规均衡系数执行。")
+                ),
+            }
+        )
+
+    # 3. Map key risk_gate & stop-loss boundary signals
+    decision = str(risk_gate.get("decision", "GO"))
+    allowed_pos = float(risk_gate.get("allowed_position_pct", 0.0) or 0.0)
+    dd = float(risk_gate.get("drawdown_pct", risk_gate.get("current_drawdown", 0.0)) or 0.0)
+    max_dd = float(risk_gate.get("max_drawdown_limit", 0.15) or 0.15)
+    losses = int(risk_gate.get("consecutive_losses", 0) or 0)
+    kill_active = bool(risk_gate.get("kill_switch_active", False))
+    risk_allowed = bool(risk_gate.get("allowed", decision != "HALT" and not kill_active))
+
+    rows.append(
+        {
+            "source_name": "硬风控门禁·回撤与急停",
+            "raw_data": (
+                f"门禁={decision} | 回撤 {dd * 100:.1f}% / 红线 {max_dd * 100:.0f}% | "
+                f"连亏 {losses} 笔 | KILL={kill_active}"
+            ),
+            "category": "风控约束",
+            "strategy_lever": "仓位调节",
+            "impact_score": -1.0 if not risk_allowed else round(max(-1.0, min(0.0, -dd / max(0.01, max_dd))), 4),
+            "why_applied": (
+                f"硬风控规则将单笔仓位上限锁定在 {allowed_pos * 100:.1f}%（上限不超过 25%）；"
+                + ("已触发强制停机/空仓红线，拒绝一切开仓。" if not risk_allowed else "当前未触及回撤或连亏红线，允许在约束上限内运行。")
+            ),
+        }
+    )
+
+    sl_price = final_plan.get("stop_loss_price")
+    sl_pct = float(final_plan.get("stop_loss_pct", 0.06) or 0.06)
+    target_sym = str(final_plan.get("target_symbol", "CASH"))
+    rows.append(
+        {
+            "source_name": "硬止损与策略失效边界",
+            "raw_data": f"标的 {target_sym} | 硬止损价 {sl_price if sl_price is not None else '空仓无需'} (-{sl_pct * 100:.0f}%)",
+            "category": "风控约束",
+            "strategy_lever": "止损与边界",
+            "impact_score": round(max(-1.0, -sl_pct * 5.0), 4),
+            "why_applied": str(
+                final_plan.get("invalidation_condition", "跌破单笔硬止损或核心趋势失效即立即防守。")
+            ),
+        }
+    )
+
+    # 4. Map news_pulse signals
+    for item in news_pulse or []:
+        if not isinstance(item, dict):
+            continue
+        title = str(item.get("title", "") or "市场资讯").strip()
+        news_src = str(item.get("source", "新闻脉冲") or "新闻脉冲").strip()
+        sentiment = str(item.get("sentiment", "中性") or "中性")
+        relevance = str(item.get("relevance", "噪音") or "噪音")
+        impact_note = str(item.get("impact_note", "") or "").strip()
+        raw_data = f"[{news_src}] {title}（情绪：{sentiment} · 相关性：{relevance}）"
+        source_name = f"新闻脉冲·{news_src}"
+
+        if relevance == "噪音":
+            category = "已过滤噪音"
+            strategy_lever = "降权过滤（未干扰策略）"
+            impact_score = 0.0
+            why_filtered = (
+                impact_note
+                or f"消息「{title}」被识别为传闻/情绪噪音或与观察池标的无关，已隔离不触发任何买卖。"
+            )
+            why_applied = why_filtered
+            noise_items.append(
+                {
+                    "source_name": source_name,
+                    "raw_data": raw_data,
+                    "category": category,
+                    "strategy_lever": strategy_lever,
+                    "impact_score": impact_score,
+                    "why_filtered": why_filtered,
+                }
+            )
+        else:
+            mag = 0.40 if relevance == "高" else 0.20
+            if sentiment == "正面":
+                impact_score = mag
+            elif sentiment == "负面":
+                impact_score = -mag
+            else:
+                impact_score = 0.0
+            category = "潜伏预警" if sentiment == "负面" else ("核心驱动" if relevance == "高" else "潜伏预警")
+            strategy_lever = "方向判定" if (relevance == "高" and sentiment != "中性") else "仓位调节"
+            why_applied = (
+                impact_note
+                or f"该条{relevance}相关性{sentiment}快讯作为盘前背景校验，辅助确认「{strategy_lever}」。"
+            )
+
+        rows.append(
+            {
+                "source_name": source_name,
+                "raw_data": raw_data,
+                "category": category,
+                "strategy_lever": strategy_lever,
+                "impact_score": round(impact_score, 4),
+                "why_applied": why_applied,
+            }
+        )
+
+    core_drivers_count = sum(1 for r in rows if r["category"] == "核心驱动")
+    filtered_noise_count = len(noise_items)
+
+    direction = str(final_plan.get("action_direction", "空仓观望"))
+    eff_pct = float(final_plan.get("effective_position_pct", final_plan.get("position_pct", 0.0)) or 0.0) * 100.0
+    sl_desc = f"硬止损 {sl_price}" if sl_price is not None else "空仓现金防守"
+    trace_summary_plain = (
+        f"本次对 {len(rows)} 条客观数据与市场信号进行了全链路映射：其中 {core_drivers_count} 项核心驱动因子"
+        f"直接决定了今日行动（{direction} {target_sym}，参考仓位 {eff_pct:.1f}%，{sl_desc}）。"
+        f"同时系统自动隔离了 {filtered_noise_count} 项低效因子或标题党传闻噪音，避免无效波动误导下单。"
+        f"所有信号经由五方博弈与硬风控门禁逐层收紧，确保每一笔模拟仓位都有清晰的数据来源与失效边界。"
+    )
+
+    return {
+        "rows": rows,
+        "noise_items": noise_items,
+        "core_drivers_count": core_drivers_count,
+        "filtered_noise_count": filtered_noise_count,
+        "trace_summary_plain": trace_summary_plain,
+    }
+
+
 def auto_recommend_for_sector(
     sector_id: str = "us_core",
     *,
@@ -504,6 +780,8 @@ def auto_recommend_for_sector(
     )
     macro_snapshot = _build_macro_snapshot(macro_bars)
     realtime_quotes = fetch_realtime_quotes(symbols, cache_db=cache_db, source=rt_source)
+    news_source = "demo" if mode == "demo" else ("cache" if mode == "cache" else "auto")
+    news_pulse = fetch_market_news_pulse(symbols, source=news_source)
     universe_bars: dict[str, list[Bar]] = {
         sym: payload.get("bars", []) for sym, payload in universe_payloads.items()
     }
@@ -872,6 +1150,14 @@ def auto_recommend_for_sector(
         "test": _normalize_split_metrics(best_au["test"]),
     }
 
+    strategy_trace = build_strategy_traceability(
+        impact_model,
+        capital_sandbox,
+        risk_norm,
+        final_plan,
+        news_pulse=news_pulse,
+    )
+
     return {
         "sector_id": sid,
         "sector_name": preset["name"],
@@ -894,6 +1180,8 @@ def auto_recommend_for_sector(
         "macro_snapshot": macro_snapshot,
         "decision_chain": decision_chain,
         "impact_model": impact_model,
+        "news_pulse": news_pulse,
+        "strategy_trace": strategy_trace,
         "realtime_quotes": realtime_quotes,
         "candidates_summary": candidates_summary,
         "best_backtest": best_bt,

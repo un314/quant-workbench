@@ -54,6 +54,29 @@ class TestQuantWorkbenchServer(unittest.TestCase):
             finally:
                 exc.close()
 
+    def _post(self, path: str, payload: dict | bytes | None = None) -> tuple[int, dict[str, str], bytes]:
+        url = self.base_url + path
+        if isinstance(payload, bytes):
+            raw = payload
+        elif payload is None:
+            raw = b"{}"
+        else:
+            raw = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+        req = urllib.request.Request(
+            url,
+            data=raw,
+            headers={"Content-Type": "application/json; charset=utf-8"},
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=15) as resp:
+                return resp.status, dict(resp.headers.items()), resp.read()
+        except urllib.error.HTTPError as exc:
+            try:
+                return exc.code, dict(exc.headers.items()), exc.read()
+            finally:
+                exc.close()
+
     def test_index_serves_html(self) -> None:
         status, headers, body = self._get("/")
         self.assertEqual(status, 200)
@@ -183,6 +206,11 @@ class TestQuantWorkbenchServer(unittest.TestCase):
             self.assertIn("macro_snapshot", data)
             self.assertIn("decision_chain", data)
             self.assertIn("realtime_quotes", data)
+            self.assertIn("news_pulse", data)
+            self.assertIn("strategy_trace", data)
+            self.assertGreaterEqual(len(data["news_pulse"]), 4)
+            self.assertGreaterEqual(len(data["strategy_trace"]["rows"]), 24)
+            self.assertTrue(data["strategy_trace"]["trace_summary_plain"])
             self.assertEqual(len(data["impact_model"]["factors"]), 24)
             self.assertEqual(len(data["impact_model"]["dimensions_summary"]), 5)
             self.assertEqual(len(data["capital_sandbox"]["participants"]), 5)
@@ -263,6 +291,78 @@ class TestQuantWorkbenchServer(unittest.TestCase):
         self.assertIn("status", data)
         self.assertIn("orders", data)
         self.assertIsInstance(data["orders"], list)
+
+    def test_api_paper_order_post_and_validation_400(self) -> None:
+        # Valid BUY
+        st_buy, _, body_buy = self._post(
+            "/api/paper/order",
+            {"symbol": "QQQ", "side": "BUY", "price": 100.0, "shares": 4.0, "fee": 1.0, "note": "entry"},
+        )
+        self.assertEqual(st_buy, 200, body_buy.decode("utf-8", errors="replace"))
+        buy_data = json.loads(body_buy.decode("utf-8"))
+        self.assertTrue(buy_data["ok"])
+        self.assertEqual(buy_data["order"]["symbol"], "QQQ")
+        self.assertEqual(buy_data["order"]["side"], "BUY")
+        self.assertAlmostEqual(buy_data["status"]["cash"], 599.0, places=2)
+        self.assertEqual(len(buy_data["history"]), 1)
+
+        # Valid SELL
+        st_sell, _, body_sell = self._post(
+            "/api/paper/order",
+            {"symbol": "QQQ", "side": "SELL", "price": 110.0, "shares": 2.0, "fee": 1.0, "note": "trim"},
+        )
+        self.assertEqual(st_sell, 200, body_sell.decode("utf-8", errors="replace"))
+        sell_data = json.loads(body_sell.decode("utf-8"))
+        self.assertTrue(sell_data["ok"])
+        self.assertAlmostEqual(sell_data["status"]["cash"], 818.0, places=2)
+        self.assertEqual(len(sell_data["history"]), 2)
+
+        # Invalid cases must return 400
+        bad_payloads = [
+            {"symbol": "", "side": "BUY", "price": 100.0, "shares": 1.0},
+            {"symbol": "QQQ", "side": "SHORT", "price": 100.0, "shares": 1.0},
+            {"symbol": "QQQ", "side": "BUY", "price": -10.0, "shares": 1.0},
+            {"symbol": "QQQ", "side": "BUY", "price": 100.0, "shares": 0.0},
+            {"symbol": "QQQ", "side": "BUY", "price": 100.0, "shares": 1.0, "fee": -1.0},
+            {"symbol": "QQQ", "side": "BUY", "price": 5000.0, "shares": 1.0},
+            {"symbol": "QQQ", "side": "SELL", "price": 100.0, "shares": 99.0},
+            b"{invalid json",
+        ]
+        for bad in bad_payloads:
+            st_bad, _, body_bad = self._post("/api/paper/order", bad)
+            self.assertEqual(st_bad, 400, f"Expected 400 for {bad!r}, got {st_bad}: {body_bad!r}")
+            err = json.loads(body_bad.decode("utf-8"))
+            self.assertFalse(err.get("ok", True))
+            self.assertIn("error", err)
+
+    def test_api_notify_feishu_dry_run_and_validation(self) -> None:
+        st, _, body = self._post(
+            "/api/notify/feishu",
+            {
+                "sector": "cn_etf",
+                "capital": 1000.0,
+                "min_fee": 0.0,
+                "source": "demo",
+                "events": ["tariff_geopolitics"],
+                "dry_run": True,
+            },
+        )
+        self.assertEqual(st, 200, body.decode("utf-8", errors="replace"))
+        data = json.loads(body.decode("utf-8"))
+        self.assertTrue(data["ok"])
+        self.assertFalse(data["sent"])
+        self.assertTrue(data["dry_run"])
+        self.assertTrue(data["message"])
+        self.assertIn("card", data)
+        self.assertEqual(data["sector_id"], "cn_etf")
+
+        # Invalid sector -> 400
+        st_bad, _, body_bad = self._post(
+            "/api/notify/feishu",
+            {"sector": "bad_sector", "source": "demo", "dry_run": True},
+        )
+        self.assertEqual(st_bad, 400)
+        self.assertIn("error", json.loads(body_bad.decode("utf-8")))
 
 
 if __name__ == "__main__":

@@ -1307,6 +1307,170 @@
       .realtime-item { flex: 1 1 100%; border-left: 0; padding-left: 0; border-top: 1px solid var(--border); }
       .realtime-item:first-child { border-top: 0; }
     }
+
+    /* ---------- v0.6 Closed-loop, Traceability & Paper Order Form ---------- */
+    .closed-loop-bar {
+      margin-top: 14px;
+      padding-top: 14px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .closed-loop-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-left: auto;
+    }
+
+    .closed-loop-feedback {
+      font-size: 12px;
+      color: var(--text-2);
+      line-height: 1.5;
+      min-height: 18px;
+    }
+
+    .closed-loop-feedback.ok { color: var(--green); }
+    .closed-loop-feedback.warn { color: var(--amber); }
+    .closed-loop-feedback.danger { color: var(--red); }
+
+    .trace-filter-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin: 14px 0 12px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+    }
+
+    .trace-table-wrap {
+      max-height: 440px;
+      overflow-y: auto;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+    }
+
+    .trace-table th,
+    .trace-table td {
+      vertical-align: top;
+      line-height: 1.5;
+    }
+
+    .trace-table th {
+      position: sticky;
+      top: 0;
+      background: var(--surface);
+      z-index: 1;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .trace-col-source {
+      white-space: nowrap;
+      font-weight: 550;
+      color: var(--text);
+    }
+
+    .trace-col-wrap {
+      white-space: normal;
+      min-width: 210px;
+      color: var(--text-2);
+    }
+
+    .trace-pulse-section {
+      margin-top: 18px;
+      padding-top: 16px;
+      border-top: 1px solid var(--border);
+    }
+
+    .trace-pulse-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .pulse-list {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .pulse-item {
+      padding: 10px 0;
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .pulse-item:first-child { border-top: 0; }
+
+    .pulse-item-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .pulse-item-title {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .pulse-item-meta {
+      font-size: 11.5px;
+      color: var(--text-3);
+    }
+
+    .pulse-item-note {
+      font-size: 12px;
+      color: var(--text-2);
+      line-height: 1.5;
+    }
+
+    .paper-order-box {
+      margin-bottom: 14px;
+      padding: 12px 14px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      background: var(--surface-2);
+    }
+
+    .paper-order-form {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(115px, 1fr));
+      gap: 10px;
+      align-items: end;
+    }
+
+    .paper-order-form .field input,
+    .paper-order-form .field select {
+      background: var(--surface);
+      height: 32px;
+    }
+
+    .paper-order-meta {
+      margin-top: 10px;
+      padding-top: 8px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px 16px;
+      font-size: 12px;
+      color: var(--text-2);
+    }
   </style>
 </head>
 <body>
@@ -1409,6 +1573,19 @@
         <div id="actionInvalidation" class="invalidation-box" style="display:none;"></div>
         <div id="actionPlainReason" class="plain-note">点击上方板块后，这里会用大白话说明今天的走势和明天情绪如何微调仓位。</div>
         <div id="actionDisclaimer" class="disclaimer">仅限模拟研究参考：仅基于历史真实数据与模拟盘研究参考，不构成任何投资建议；真实资金请务必在看懂规则并充分模拟验证后自行决策。</div>
+        <div class="closed-loop-bar">
+          <div id="closedLoopFeedback" class="closed-loop-feedback" role="status" aria-live="polite"></div>
+          <div class="closed-loop-actions">
+            <button id="pushFeishuBtn" class="btn-secondary" type="button" title="生成全链路归因日报并推送至飞书群机器人">
+              <span class="spinner"></span>
+              <span>推送飞书日报</span>
+            </button>
+            <button id="recordSuggestedOrderBtn" class="btn-primary" type="button" title="当前建议尚未生成或为空仓观望" disabled>
+              <span class="spinner"></span>
+              <span>一键记入模拟盘</span>
+            </button>
+          </div>
+        </div>
       </article>
 
       <section class="panel chart-panel" aria-label="核心走势图">
@@ -1464,6 +1641,67 @@
         <div id="decisionChainWrap" class="decision-chain-wrap" style="display:none;">
           <div class="decision-chain-heading">四步因果决策链：1. 实时与宏观数据 → 2. 24 因子多面体 → 3. 五方资本博弈 → 4. 最终策略</div>
           <div id="decisionChainGrid" class="decision-chain-grid"></div>
+        </div>
+      </div>
+
+      <div class="panel" id="strategyTracePanel">
+        <div class="panel-head">
+          <div>
+            <h2 class="panel-title">数据到策略可追溯与噪音过滤</h2>
+            <p id="traceSummaryPlain" class="panel-sub">等待加载全链路可追溯映射与噪音隔离明细...</p>
+          </div>
+          <div class="badge-row">
+            <span id="traceCountsBadge" class="badge info num">核心驱动 0 · 已过滤噪音 0</span>
+          </div>
+        </div>
+
+        <div class="trace-filter-bar">
+          <div id="traceFilterTabs" class="factor-filter-tabs" role="tablist" aria-label="归因分类筛选">
+            <button class="btn-tab active" type="button" data-trace-filter="all">全部</button>
+            <button class="btn-tab" type="button" data-trace-filter="核心驱动">核心驱动</button>
+            <button class="btn-tab" type="button" data-trace-filter="潜伏预警">潜伏预警</button>
+            <button class="btn-tab" type="button" data-trace-filter="风控约束">风控约束</button>
+            <button class="btn-tab" type="button" data-trace-filter="已过滤噪音">已过滤噪音</button>
+          </div>
+          <span id="traceRowCountHint" class="realtime-status num"></span>
+        </div>
+
+        <div class="table-wrap trace-table-wrap">
+          <table class="trace-table">
+            <thead>
+              <tr>
+                <th>数据/因子</th>
+                <th>原始观测值</th>
+                <th>分类</th>
+                <th>策略落点</th>
+                <th>为什么这样处理</th>
+              </tr>
+            </thead>
+            <tbody id="strategyTraceBody">
+              <tr><td colspan="5" class="muted">等待生成数据到策略可追溯明细...</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="trace-pulse-section">
+          <div class="trace-pulse-head">
+            <h3 class="panel-title">市场资讯脉搏与噪音过滤明细</h3>
+            <span id="pulseNoiseCountBadge" class="badge num">资讯 0 · 隔离噪音 0</span>
+          </div>
+          <div class="bottom-grid">
+            <div>
+              <div class="decision-chain-heading">市场资讯脉搏（盘前情绪与相关性校验）</div>
+              <div id="newsPulseList" class="pulse-list">
+                <div class="pulse-item"><div class="pulse-item-note">暂无市场资讯脉冲</div></div>
+              </div>
+            </div>
+            <div>
+              <div class="decision-chain-heading">已过滤噪音隔离记录（不干扰下单参数）</div>
+              <div id="noiseFilterList" class="pulse-list">
+                <div class="pulse-item"><div class="pulse-item-note">暂无被过滤噪音项</div></div>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
     </section>
@@ -1816,6 +2054,49 @@
           </div>
         </div>
 
+        <div class="paper-order-box" aria-label="手动记入模拟盘订单">
+          <form id="paperOrderForm" class="paper-order-form">
+            <div class="field">
+              <label for="paperOrderSymbol">标的</label>
+              <input id="paperOrderSymbol" type="text" value="QQQ" placeholder="QQQ / 513100.SS" required />
+            </div>
+            <div class="field">
+              <label for="paperOrderSide">方向</label>
+              <select id="paperOrderSide">
+                <option value="BUY">买入 (BUY)</option>
+                <option value="SELL">卖出 (SELL)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="paperOrderPrice">成交价</label>
+              <input id="paperOrderPrice" type="number" step="0.0001" min="0.0001" placeholder="100.00" required />
+            </div>
+            <div class="field">
+              <label for="paperOrderShares">股数 / 份数</label>
+              <input id="paperOrderShares" type="number" step="0.01" min="0.01" placeholder="1.00" required />
+            </div>
+            <div class="field">
+              <label for="paperOrderFee">手续费</label>
+              <input id="paperOrderFee" type="number" step="0.01" min="0" value="0" />
+            </div>
+            <div class="field">
+              <label for="paperOrderNote">备注</label>
+              <input id="paperOrderNote" type="text" placeholder="手动模拟单备注" />
+            </div>
+            <div class="field">
+              <label>&nbsp;</label>
+              <button id="paperOrderSubmitBtn" class="btn-primary" type="submit">
+                <span class="spinner"></span>
+                <span>记入模拟盘</span>
+              </button>
+            </div>
+          </form>
+          <div class="paper-order-meta">
+            <span id="paperLedgerSummary" class="num">模拟盘账本: 加载中...</span>
+            <span id="paperOrderFeedback" class="closed-loop-feedback" role="status" aria-live="polite"></span>
+          </div>
+        </div>
+
         <div class="table-wrap">
           <table>
             <thead id="tradesHead"></thead>
@@ -1866,8 +2147,12 @@
         activeSector: "us_core",
         activeEvents: new Set(),
         activeFactorFilter: "all",
+        activeTraceFilter: "all",
         factorsExpanded: true,
         lastImpactModel: null,
+        lastFinalPlan: null,
+        lastStrategyTrace: null,
+        lastNewsPulse: [],
         backtestData: null,
         paperData: null,
         riskData: null,
@@ -2519,6 +2804,213 @@
             whyEl.style.display = "block";
           } else {
             whyEl.style.display = "none";
+          }
+        }
+
+        updateClosedLoopControls(p, data);
+      }
+
+      function setClosedLoopFeedback(msg, level) {
+        const el = $("closedLoopFeedback");
+        if (!el) return;
+        el.textContent = msg || "";
+        el.className = "closed-loop-feedback" + (level ? " " + level : "");
+      }
+
+      function setPaperOrderFeedback(msg, level) {
+        const el = $("paperOrderFeedback");
+        if (!el) return;
+        el.textContent = msg || "";
+        el.className = "closed-loop-feedback" + (level ? " " + level : "");
+      }
+
+      function updateClosedLoopControls(plan, data) {
+        const p = plan || {};
+        state.lastFinalPlan = p;
+        const recBtn = $("recordSuggestedOrderBtn");
+        const tgt = String(p.target_symbol || "CASH").trim().toUpperCase();
+        const shares = Number(p.suggested_shares || 0);
+        const price = Number(p.latest_price || 0);
+        const dir = String(p.action_direction || "");
+        const canOrder = Boolean(tgt && tgt !== "CASH" && shares > 0 && price > 0 && dir !== "空仓观望");
+
+        if (recBtn) {
+          recBtn.disabled = !canOrder;
+          recBtn.title = canOrder
+            ? "按当前建议买入 " + tgt + " 约 " + fmtNum(shares, 2) + " 份 @ " + fmtNum(price, price < 10 ? 4 : 2) + "（Paper-Only）"
+            : "当前建议为空仓观望 (CASH) 或参考股数为 0，无法记入模拟盘";
+        }
+
+        // Prefill manual order form unless user is currently editing that field
+        const symIn = $("paperOrderSymbol");
+        const pxIn = $("paperOrderPrice");
+        const shIn = $("paperOrderShares");
+        const fallbackSym = tgt !== "CASH" ? tgt : (data && data.symbol ? String(data.symbol) : "");
+        if (symIn && document.activeElement !== symIn && fallbackSym) {
+          symIn.value = fallbackSym;
+        }
+        if (pxIn && document.activeElement !== pxIn && price > 0) {
+          pxIn.value = price.toFixed(price < 10 ? 4 : 2);
+        }
+        if (shIn && document.activeElement !== shIn && shares > 0) {
+          shIn.value = shares.toFixed(2);
+        }
+      }
+
+      function traceCategoryBadgeClass(cat) {
+        if (cat === "核心驱动") return "ok";
+        if (cat === "潜伏预警") return "warn";
+        if (cat === "风控约束") return "info";
+        return "";
+      }
+
+      function renderTraceRows() {
+        const tbody = $("strategyTraceBody");
+        const hint = $("traceRowCountHint");
+        const tabsEl = $("traceFilterTabs");
+        if (!tbody) return;
+
+        const trace = state.lastStrategyTrace;
+        if (!trace || !Array.isArray(trace.rows) || !trace.rows.length) {
+          tbody.innerHTML = "<tr><td colspan='5' class='muted'>当前视图无数据到策略全链路归因表（点击顶部板块按钮可生成完整 24 因子与新闻脉冲归因）。</td></tr>";
+          if (hint) hint.textContent = "0 条";
+          return;
+        }
+
+        const allRows = trace.rows;
+        const filterKey = state.activeTraceFilter || "all";
+        const counts = {
+          all: allRows.length,
+          "核心驱动": 0,
+          "潜伏预警": 0,
+          "风控约束": 0,
+          "已过滤噪音": 0,
+        };
+        allRows.forEach((r) => {
+          const c = String(r.category || "");
+          if (Object.prototype.hasOwnProperty.call(counts, c)) counts[c] += 1;
+        });
+
+        if (tabsEl) {
+          const labels = {
+            all: "全部 (" + counts.all + ")",
+            "核心驱动": "核心驱动 (" + counts["核心驱动"] + ")",
+            "潜伏预警": "潜伏预警 (" + counts["潜伏预警"] + ")",
+            "风控约束": "风控约束 (" + counts["风控约束"] + ")",
+            "已过滤噪音": "已过滤噪音 (" + counts["已过滤噪音"] + ")",
+          };
+          tabsEl.querySelectorAll("button[data-trace-filter]").forEach((btn) => {
+            const key = btn.getAttribute("data-trace-filter") || "all";
+            if (labels[key]) btn.textContent = labels[key];
+            btn.classList.toggle("active", key === filterKey);
+          });
+        }
+
+        const filtered = filterKey === "all"
+          ? allRows
+          : allRows.filter((r) => String(r.category || "") === filterKey);
+
+        if (hint) {
+          hint.textContent = "显示 " + filtered.length + " / " + allRows.length + " 条";
+        }
+
+        if (!filtered.length) {
+          tbody.innerHTML = "<tr><td colspan='5' class='muted'>当前分类下暂无归因记录。</td></tr>";
+          return;
+        }
+
+        tbody.innerHTML = filtered
+          .map((r) => {
+            const cat = String(r.category || "--");
+            const badgeCls = traceCategoryBadgeClass(cat);
+            return (
+              "<tr>" +
+              "<td class='trace-col-source'>" + esc(r.source_name || "--") + "</td>" +
+              "<td class='trace-col-wrap num'>" + esc(r.raw_data || "--") + "</td>" +
+              "<td><span class='badge " + esc(badgeCls) + "'>" + esc(cat) + "</span></td>" +
+              "<td>" + esc(r.strategy_lever || "--") + "</td>" +
+              "<td class='trace-col-wrap'>" + esc(r.why_applied || "--") + "</td>" +
+              "</tr>"
+            );
+          })
+          .join("");
+      }
+
+      function renderStrategyTraceability(trace, newsPulse) {
+        state.lastStrategyTrace = trace && typeof trace === "object" ? trace : null;
+        state.lastNewsPulse = Array.isArray(newsPulse) ? newsPulse : [];
+
+        const summaryEl = $("traceSummaryPlain");
+        const countsBadge = $("traceCountsBadge");
+        const pulseBadge = $("pulseNoiseCountBadge");
+        const pulseListEl = $("newsPulseList");
+        const noiseListEl = $("noiseFilterList");
+
+        const t = state.lastStrategyTrace || {};
+        const coreCnt = Number(t.core_drivers_count || 0);
+        const noiseCnt = Number(t.filtered_noise_count || (Array.isArray(t.noise_items) ? t.noise_items.length : 0));
+
+        if (summaryEl) {
+          summaryEl.textContent = t.trace_summary_plain
+            ? t.trace_summary_plain
+            : "手动单策略回测不生成板块全链路归因表；点击顶部板块按钮可查看完整数据到策略映射。";
+        }
+        if (countsBadge) {
+          countsBadge.textContent = "核心驱动 " + coreCnt + " · 已过滤噪音 " + noiseCnt;
+          countsBadge.className = "badge " + (coreCnt > 0 ? "ok" : "info") + " num";
+        }
+
+        renderTraceRows();
+
+        const pulseItems = state.lastNewsPulse;
+        const noiseItems = Array.isArray(t.noise_items) ? t.noise_items : [];
+        if (pulseBadge) {
+          pulseBadge.textContent = "资讯 " + pulseItems.length + " · 隔离噪音 " + noiseItems.length;
+        }
+
+        if (pulseListEl) {
+          if (!pulseItems.length) {
+            pulseListEl.innerHTML = "<div class='pulse-item'><div class='pulse-item-note'>暂无市场资讯脉搏数据</div></div>";
+          } else {
+            pulseListEl.innerHTML = pulseItems
+              .map((item) => {
+                const rel = String(item.relevance || "中性");
+                const sent = String(item.sentiment || "中性");
+                const isNoise = rel === "噪音";
+                const bCls = isNoise ? "warn" : (sent === "正面" ? "ok" : sent === "负面" ? "danger" : "info");
+                const tagText = isNoise ? "已过滤噪音" : (rel + " · " + sent);
+                const meta = [item.source || "--", item.published_at ? String(item.published_at).replace("T", " ").slice(0, 19) : ""].filter(Boolean).join(" · ");
+                return (
+                  "<div class='pulse-item'>" +
+                  "<div class='pulse-item-head'>" +
+                  "<span class='pulse-item-title'>" + esc(item.title || "市场资讯") + "</span>" +
+                  "<span class='badge " + bCls + "'>" + esc(tagText) + "</span>" +
+                  "</div>" +
+                  "<div class='pulse-item-meta num'>" + esc(meta) + "</div>" +
+                  "<div class='pulse-item-note'>" + esc(item.impact_note || "") + "</div>" +
+                  "</div>"
+                );
+              })
+              .join("");
+          }
+        }
+
+        if (noiseListEl) {
+          if (!noiseItems.length) {
+            noiseListEl.innerHTML = "<div class='pulse-item'><div class='pulse-item-note'>本次未检测到需隔离的低效因子或传闻噪音，核心信号洁净。</div></div>";
+          } else {
+            noiseListEl.innerHTML = noiseItems
+              .map((item) => (
+                "<div class='pulse-item'>" +
+                "<div class='pulse-item-head'>" +
+                "<span class='pulse-item-title'>" + esc(item.source_name || "噪音项") + "</span>" +
+                "<span class='badge warn'>已过滤噪音</span>" +
+                "</div>" +
+                "<div class='pulse-item-meta num'>" + esc(item.raw_data || "") + "</div>" +
+                "<div class='pulse-item-note'>过滤原因：" + esc(item.why_filtered || "未通过有效率审计或与核心池无关") + "</div>" +
+                "</div>"
+              ))
+              .join("");
           }
         }
       }
@@ -3255,8 +3747,13 @@
         const maxLosses = risk.max_consecutive_losses !== undefined ? risk.max_consecutive_losses : 3;
         $("riskLosses").textContent = losses + " / " + maxLosses + " 次";
 
-        const eq = paper.equity !== undefined ? paper.equity : (paper.total_equity !== undefined ? paper.total_equity : paper.cash);
+        const eq = paper.equity !== undefined
+          ? paper.equity
+          : (paper.equity_estimate !== undefined
+            ? paper.equity_estimate
+            : (paper.total_equity !== undefined ? paper.total_equity : paper.cash));
         $("paperEquity").textContent = eq !== undefined ? fmtMoney(eq) : "--";
+        renderPaperLedgerSummary(paper);
 
         const reasons = risk.reasons || risk.violations || [];
         const reasonsEl = $("riskReasons");
@@ -3313,7 +3810,7 @@
             "<tr><th>时间</th><th>方向</th><th>标的</th><th>价格</th><th>数量</th><th>手续费</th><th>备注</th></tr>";
           const orders = (state.paperData && state.paperData.orders) || [];
           if (!orders.length) {
-            body.innerHTML = "<tr><td colspan='7' class='muted'>模拟盘暂无历史订单（可通过 CLI 提交模拟单）</td></tr>";
+            body.innerHTML = "<tr><td colspan='7' class='muted'>模拟盘暂无历史订单（可点击顶部「一键记入模拟盘」或使用上方表单录入）</td></tr>";
             return;
           }
           body.innerHTML = orders
@@ -3355,6 +3852,28 @@
         }
       }
 
+      function renderPaperLedgerSummary(paperObj) {
+        const el = $("paperLedgerSummary");
+        if (!el) return;
+        const p = paperObj && paperObj.status ? paperObj.status : (paperObj || {});
+        if (p.cash === undefined && p.equity_estimate === undefined) {
+          el.textContent = "模拟盘账本: 暂未同步";
+          return;
+        }
+        const eq = p.equity_estimate !== undefined ? p.equity_estimate : p.cash;
+        const posMap = p.positions && typeof p.positions === "object" ? p.positions : {};
+        const posText = Object.keys(posMap).length
+          ? Object.keys(posMap)
+              .map((sym) => sym + " " + fmtNum(posMap[sym].shares, 2) + "份(均价 " + fmtNum(posMap[sym].avg_cost, 2) + ")")
+              .join("，")
+          : "空仓";
+        el.textContent =
+          "可用现金 " + fmtMoney(p.cash) +
+          " · 估算总权益 " + fmtMoney(eq) +
+          " · 累计订单 " + String(p.total_orders ?? 0) + " 笔" +
+          " · 持仓: " + posText;
+      }
+
       async function fetchRiskAndPaper() {
         try {
           const [riskRes, paperRes] = await Promise.all([fetch("/api/risk"), fetch("/api/paper")]);
@@ -3363,6 +3882,156 @@
           renderRiskAndPaper(state.riskData, state.paperData && state.paperData.status ? state.paperData.status : state.paperData);
           if (state.activeTradeTab === "paper") renderTradesTable();
         } catch (_) {}
+      }
+
+      async function pushFeishuReport() {
+        const btn = $("pushFeishuBtn");
+        if (btn) {
+          btn.disabled = true;
+          btn.classList.add("loading");
+        }
+        setClosedLoopFeedback("正在生成全链路日报并推送至飞书...", "");
+        try {
+          const payload = {
+            sector: state.activeSector || "us_core",
+            capital: Number($("simpleCapital") ? $("simpleCapital").value : 1000) || 1000,
+            min_fee: Number($("simpleMinFee") ? $("simpleMinFee").value : 0) || 0,
+            source: $("source") ? $("source").value : "auto",
+            events: Array.from(state.activeEvents),
+          };
+          const res = await fetch("/api/notify/feishu", {
+            method: "POST",
+            headers: { "Content-Type": "application/json; charset=utf-8" },
+            body: JSON.stringify(payload),
+          });
+          const data = await res.json();
+          if (!res.ok) {
+            throw new Error(data.error || data.message || ("HTTP " + res.status));
+          }
+          if (data.ok) {
+            setClosedLoopFeedback("飞书推送成功：" + (data.message || "已发送"), "ok");
+          } else {
+            setClosedLoopFeedback("飞书未发送：" + (data.message || "请检查 webhook 配置"), "warn");
+          }
+        } catch (err) {
+          setClosedLoopFeedback("飞书推送失败：" + (err && err.message ? err.message : String(err)), "danger");
+        } finally {
+          if (btn) {
+            btn.disabled = false;
+            btn.classList.remove("loading");
+          }
+        }
+      }
+
+      async function recordSuggestedPaperOrder() {
+        const fp = state.lastFinalPlan || {};
+        const sym = String(fp.target_symbol || "CASH").trim().toUpperCase();
+        const price = Number(fp.latest_price || 0);
+        const shares = Number(fp.suggested_shares || 0);
+        if (!sym || sym === "CASH" || price <= 0 || shares <= 0) {
+          setClosedLoopFeedback("当前建议为空仓观望或股数为 0，无需记入模拟盘。", "warn");
+          return;
+        }
+        const btn = $("recordSuggestedOrderBtn");
+        if (btn) {
+          btn.disabled = true;
+          btn.classList.add("loading");
+        }
+        setClosedLoopFeedback("正在记入模拟盘订单...", "");
+        try {
+          const payload = {
+            symbol: sym,
+            side: "BUY",
+            price: price,
+            shares: shares,
+            note: "一键跟随今日建议 (" + (fp.chosen_strategy_name || fp.sector_name || "Paper-Only") + ")",
+          };
+          const res = await fetch("/api/paper/order", {
+            method: "POST",
+            headers: { "Content-Type": "application/json; charset=utf-8" },
+            body: JSON.stringify(payload),
+          });
+          const data = await res.json();
+          if (!res.ok || !data.ok) {
+            throw new Error(data.error || ("HTTP " + res.status));
+          }
+          state.paperData = {
+            mode: data.mode || "paper-only",
+            status: data.status,
+            orders: data.history || [],
+          };
+          await fetchRiskAndPaper();
+          const ord = data.order || {};
+          const st = data.status || {};
+          setClosedLoopFeedback(
+            "已记入模拟盘 #" + (ord.id || "") + "：BUY " + fmtNum(ord.shares, 2) + " " + (ord.symbol || sym) +
+            " @ " + fmtNum(ord.price, 2) + "（剩余现金 " + fmtMoney(st.cash) + "）",
+            "ok"
+          );
+        } catch (err) {
+          setClosedLoopFeedback("记入模拟盘失败：" + (err && err.message ? err.message : String(err)), "danger");
+        } finally {
+          if (btn) btn.classList.remove("loading");
+          updateClosedLoopControls(state.lastFinalPlan, state.backtestData);
+        }
+      }
+
+      async function submitManualPaperOrder(evt) {
+        evt.preventDefault();
+        const sym = String($("paperOrderSymbol").value || "").trim().toUpperCase();
+        const side = String($("paperOrderSide").value || "BUY").trim().toUpperCase();
+        const price = Number($("paperOrderPrice").value);
+        const shares = Number($("paperOrderShares").value);
+        const fee = Number($("paperOrderFee").value || 0);
+        const note = String($("paperOrderNote").value || "").trim();
+
+        if (!sym || !Number.isFinite(price) || price <= 0 || !Number.isFinite(shares) || shares <= 0 || !Number.isFinite(fee) || fee < 0) {
+          setPaperOrderFeedback("请填写有效的标的、正数成交价、正数股数及非负手续费。", "danger");
+          return;
+        }
+
+        const btn = $("paperOrderSubmitBtn");
+        if (btn) {
+          btn.disabled = true;
+          btn.classList.add("loading");
+        }
+        setPaperOrderFeedback("正在写入模拟盘...", "");
+        try {
+          const res = await fetch("/api/paper/order", {
+            method: "POST",
+            headers: { "Content-Type": "application/json; charset=utf-8" },
+            body: JSON.stringify({ symbol: sym, side: side, price: price, shares: shares, fee: fee, note: note }),
+          });
+          const data = await res.json();
+          if (!res.ok || !data.ok) {
+            throw new Error(data.error || ("HTTP " + res.status));
+          }
+          state.paperData = {
+            mode: data.mode || "paper-only",
+            status: data.status,
+            orders: data.history || [],
+          };
+          state.activeTradeTab = "paper";
+          $("tabPaperOrders").classList.add("active");
+          $("tabBacktestTrades").classList.remove("active");
+          await fetchRiskAndPaper();
+          renderTradesTable();
+          const ord = data.order || {};
+          const st = data.status || {};
+          setPaperOrderFeedback(
+            "已记入 #" + (ord.id || "") + "：" + (ord.side || side) + " " + fmtNum(ord.shares, 2) + " " + (ord.symbol || sym) +
+            " @ " + fmtNum(ord.price, 2) + "（剩余现金 " + fmtMoney(st.cash) + "）",
+            "ok"
+          );
+          if ($("paperOrderNote")) $("paperOrderNote").value = "";
+        } catch (err) {
+          setPaperOrderFeedback("提交失败：" + (err && err.message ? err.message : String(err)), "danger");
+        } finally {
+          if (btn) {
+            btn.disabled = false;
+            btn.classList.remove("loading");
+          }
+        }
       }
 
       function syncSectorButtons() {
@@ -3410,6 +4079,7 @@
         renderRealtimeQuotes(data.realtime_quotes, data.symbols);
         renderMacroSnapshot(data.macro_snapshot);
         renderActionPlan(fp, adapted, data.decision_chain);
+        renderStrategyTraceability(data.strategy_trace, data.news_pulse);
         renderCapitalSandbox(data.capital_sandbox, data.crowd_simulation);
         renderImpactModel(data.impact_model);
         renderCharts(adapted.bars, adapted.equity_curve, adapted.trades);
@@ -3561,6 +4231,7 @@
           renderRealtimeQuotes(data.realtime_quotes, data.symbols);
           renderMacroSnapshot(data.macro_snapshot);
           renderActionPlan(data.action_plan, data, []);
+          renderStrategyTraceability(null, null);
           renderCapitalSandbox(data.capital_sandbox, data.crowd_simulation);
           renderImpactModel(data.impact_model);
           renderCharts(data.bars || [], data.equity_curve || [], data.trades || []);
@@ -3655,6 +4326,23 @@
       $("autoRunBtn").addEventListener("click", () => runAutoSector(state.activeSector));
       if ($("refreshRealtimeBtn")) {
         $("refreshRealtimeBtn").addEventListener("click", refreshRealtimeQuotes);
+      }
+      if ($("pushFeishuBtn")) {
+        $("pushFeishuBtn").addEventListener("click", pushFeishuReport);
+      }
+      if ($("recordSuggestedOrderBtn")) {
+        $("recordSuggestedOrderBtn").addEventListener("click", recordSuggestedPaperOrder);
+      }
+      if ($("paperOrderForm")) {
+        $("paperOrderForm").addEventListener("submit", submitManualPaperOrder);
+      }
+      if ($("traceFilterTabs")) {
+        $("traceFilterTabs").querySelectorAll("button[data-trace-filter]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            state.activeTraceFilter = btn.getAttribute("data-trace-filter") || "all";
+            renderTraceRows();
+          });
+        });
       }
       $("simpleCapital").addEventListener("change", () => {
         $("capital").value = $("simpleCapital").value;

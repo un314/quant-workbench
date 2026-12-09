@@ -1,4 +1,4 @@
-# Quant Workbench — 个人量化趋势研究系统 (v0.5)
+# Quant Workbench — 个人量化趋势研究系统 (v0.6.0)
 
 [English](README.md) | **简体中文**
 
@@ -14,6 +14,13 @@
    - 仿 Antonacci 跨资产双动量轮动策略（`dual_momentum`），带滞后缓冲区间。
    - 严格按时间顺序划分训练/测试集的前向滚动检验（Walk-Forward）、OLS Alpha/Beta 分解、四分之一凯利（Quarter-Kelly）仓位缩放、Bonferroni 多重检验提示，以及两两相关系数矩阵（针对 `|r| >= 0.75` 的“伪分散提醒”）。
 5. **硬编码风控闸门**：支持物理 `KILL` 文件紧急停机、最大回撤熔断器、连续亏损冷却期与硬性仓位上限（**Python 代码层只收紧，绝不放松**）。
+
+## v0.6 新增特性（全链路可追溯、新闻脉冲与飞书闭环）
+
+- **多源市场资讯脉冲**（`src/quant_workbench/data.py` — `fetch_market_news_pulse`）：基于纯标准库抓取宏观与市场快讯，支持确定性离线演示模式及自动传闻/无关噪音标注。
+- **数据到策略全链路可追溯与噪音过滤日志**（`src/quant_workbench/advisor.py` — `build_strategy_traceability`）：将 24 因子、五方资本博弈、硬风控门禁及新闻脉冲逐条映射至具体策略落点（`方向判定` / `标的轮动` / `仓位调节` / `止损与边界`），并在看板 Tab 1 隔离展示被过滤噪音及 `why_filtered` 过滤原因。
+- **模拟盘下单闭环与飞书交互卡片推送**（`src/quant_workbench/server.py`、`src/quant_workbench/notify.py`）：新增 `POST /api/paper/order`（支持看板「一键记入模拟盘」与手动 BUY/SELL 模拟单录入表单）及 `POST /api/notify/feishu`（支持 HMAC-SHA256 签名与 `--dry-run` 演练），全套共 **44 项测试**通过。
+- **新增 CLI 命令**（`cli.py`）：`report --feishu`（支持 `--dry-run`）与 `paper-record`（`--symbol --side --price --shares`）。
 
 ## v0.5 新增特性（四阶段理性决策架构）
 
@@ -64,7 +71,13 @@ py cli.py serve --port 8765
 # 运行只读 24 因子跨板块有效性审计
 py scripts/factor_audit.py --step 5 --out reports/factor_audit.json
 
-# 运行全量测试套件
+# 生成全链路闭环日报并演练飞书交互卡片
+py cli.py report --sector cn_etf --source demo --feishu --dry-run
+
+# 向本地 SQLite 模拟盘账本记入一笔模拟订单
+py cli.py paper-record --symbol QQQ --side BUY --price 100 --shares 2 --note "demo entry"
+
+# 运行全量测试套件（44 项测试）
 py -m pytest -v
 ```
 
@@ -78,9 +91,10 @@ py -m pytest -v
 - `src/quant_workbench/advisor.py`：板块样本外自动选择器（`auto_recommend_for_sector`）、`SECTOR_PRESETS`、四阶段 `decision_chain` 与 `simulate_tomorrow_crowd`。
 - `src/quant_workbench/risk.py`：`RiskConfig` 与 `evaluate_risk_gate`。
 - `src/quant_workbench/paper.py`：`PaperLedger` SQLite WAL 模拟账户与订单流水（Paper-Only）。
-- `src/quant_workbench/server.py` 与 `web/index.html`：仅限本地的 HTTP 看板服务与 Scheme A 极简亮/暗双主题金融终端界面。
+- `src/quant_workbench/notify.py`：飞书交互卡片构建与 HMAC-SHA256 Webhook 推送器（`send_feishu_quant_report`，支持 `--dry-run`）。
+- `src/quant_workbench/server.py` 与 `web/index.html`：仅限本地的 HTTP 看板服务（含 `POST /api/paper/order` 与 `POST /api/notify/feishu`）及 Scheme A 极简亮/暗双主题金融终端界面。
 - `scripts/factor_audit.py`：确定性、只读 SQLite 24 因子跨板块有效性审计脚本（Pearson/Rank IC、命中率、极端 `|z| >= 2` 回撤差值及 24×24 相关性冗余矩阵）。
-- `cli.py`：命令行入口（`backtest`、`audit`、`risk-check`、`paper-status`、`advise`、`realtime`、`serve`）。
+- `cli.py`：命令行入口（`backtest`、`audit`、`risk-check`、`paper-status`、`paper-record`、`advise`、`realtime`、`report`、`serve`）。
 
 ## 开源许可
 

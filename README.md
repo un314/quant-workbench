@@ -1,4 +1,4 @@
-# Quant Workbench — Personal Quantitative Trend Research System (v0.5)
+# Quant Workbench — Personal Quantitative Trend Research System (v0.6.0)
 
 **English** | [简体中文](README.zh-CN.md)
 
@@ -14,6 +14,13 @@ A lightweight, **100% pure Python 3.15 stdlib** quantitative trend research work
    - Antonacci-style cross-asset Dual Momentum rotation (`dual_momentum`) with hysteresis buffer.
    - Strict chronological Walk-Forward train/test split, OLS Alpha/Beta decomposition, Quarter-Kelly sizing, Bonferroni multiple-testing alerts, and pairwise Correlation Matrix ("伪分散提醒" for `|r| >= 0.75`).
 5. **Hard-Coded Risk Gate**: Physical `KILL` file halt, max drawdown circuit breaker, consecutive-loss cooloff, and hard position cap (`Python strictly tightens, never loosens`).
+
+## What's New in v0.6 (Closed-Loop Traceability, News Pulse & Feishu Daily Report)
+
+- **Multi-Source News Pulse** (`src/quant_workbench/data.py` — `fetch_market_news_pulse`): Stdlib RSS/macro wire market pulse with deterministic offline demo fallback and automatic rumor/off-topic noise tagging.
+- **Data-to-Strategy Traceability & Noise Filter Log** (`src/quant_workbench/advisor.py` — `build_strategy_traceability`): Maps every 24-factor, 5-party sandbox, risk gate, and news pulse signal to its exact strategy lever (`方向判定` / `标的轮动` / `仓位调节` / `止损与边界`), while isolating filtered noise (`noise_items` with `why_filtered`) in Tab 1 (`web/index.html`).
+- **Closed-Loop Paper Ledger & Feishu Card Push** (`src/quant_workbench/server.py`, `src/quant_workbench/notify.py`): Added `POST /api/paper/order` (one-click suggested order + manual BUY/SELL ledger form in `web/index.html`) and `POST /api/notify/feishu` (`send_feishu_quant_report` with HMAC-SHA256 signing & `--dry-run` support), verified by **44 tests**.
+- **New CLI Commands** (`cli.py`): `report --feishu` (with `--dry-run`) and `paper-record` (`--symbol --side --price --shares`).
 
 ## What's New in v0.5 (4-Stage Rational Decision Architecture)
 
@@ -64,7 +71,13 @@ py cli.py serve --port 8765
 # Run read-only 24-factor cross-sector effectiveness audit
 py scripts/factor_audit.py --step 5 --out reports/factor_audit.json
 
-# Run full test suite
+# Generate full closed-loop report & dry-run Feishu interactive card
+py cli.py report --sector cn_etf --source demo --feishu --dry-run
+
+# Record a simulated paper order into SQLite ledger
+py cli.py paper-record --symbol QQQ --side BUY --price 100 --shares 2 --note "demo entry"
+
+# Run full test suite (44 tests)
 py -m pytest -v
 ```
 
@@ -78,9 +91,10 @@ py -m pytest -v
 - `src/quant_workbench/advisor.py`: Sector OOS auto-selector (`auto_recommend_for_sector`), `SECTOR_PRESETS`, 4-stage `decision_chain`, and `simulate_tomorrow_crowd`.
 - `src/quant_workbench/risk.py`: `RiskConfig` and `evaluate_risk_gate`.
 - `src/quant_workbench/paper.py`: `PaperLedger` SQLite WAL simulated account & order journal (Paper-Only).
-- `src/quant_workbench/server.py` & `web/index.html`: Local-only HTTP dashboard server and Scheme A minimalist light/dark dual-theme financial terminal UI.
+- `src/quant_workbench/notify.py`: Feishu interactive card formatter and HMAC-SHA256 webhook notifier (`send_feishu_quant_report`, supports `--dry-run`).
+- `src/quant_workbench/server.py` & `web/index.html`: Local-only HTTP dashboard server (including `POST /api/paper/order` & `POST /api/notify/feishu`) and Scheme A minimalist light/dark dual-theme financial terminal UI.
 - `scripts/factor_audit.py`: Deterministic, read-only SQLite 24-factor cross-sector effectiveness audit (Pearson/Rank IC, hit rate, extreme `|z| >= 2` drawdown gap, and 24×24 correlation redundancy).
-- `cli.py`: Command-line entry point (`backtest`, `audit`, `risk-check`, `paper-status`, `advise`, `realtime`, `serve`).
+- `cli.py`: Command-line entry point (`backtest`, `audit`, `risk-check`, `paper-status`, `paper-record`, `advise`, `realtime`, `report`, `serve`).
 
 ## License
 

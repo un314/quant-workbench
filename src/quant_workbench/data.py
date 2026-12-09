@@ -10,6 +10,7 @@ import sqlite3
 import urllib.error
 import urllib.parse
 import urllib.request
+import xml.etree.ElementTree as ET
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
@@ -1112,3 +1113,318 @@ def load_macro_context(
             continue
 
     return macro_bars
+
+
+_NEWS_NOISE_KEYWORDS: tuple[str, ...] = (
+    "rumor",
+    "clickbait",
+    "100x",
+    "secret trick",
+    "you won't believe",
+    "shocking",
+    "guaranteed profit",
+    "meme coin",
+    "crypto airdrop",
+    "celebrity",
+    "gossip",
+    "horoscope",
+    "sponsored",
+    "advertisement",
+    "传闻",
+    "小道消息",
+    "震惊",
+    "必看",
+    "暴富",
+    "稳赚",
+    "广告",
+)
+
+_NEWS_POS_KEYWORDS: tuple[str, ...] = (
+    "beat",
+    "beats",
+    "surge",
+    "surges",
+    "rally",
+    "rallies",
+    "soar",
+    "soars",
+    "breakthrough",
+    "rate cut",
+    "dovish",
+    "inflow",
+    "inflows",
+    "upgrade",
+    "growth",
+    "record high",
+    "bullish",
+    "strong",
+    "gain",
+    "gains",
+    "rise",
+    "rises",
+    "jump",
+    "rebound",
+    "easing",
+    "利好",
+    "突破",
+    "降息",
+    "回暖",
+    "净流入",
+    "上涨",
+    "走强",
+)
+
+_NEWS_NEG_KEYWORDS: tuple[str, ...] = (
+    "drop",
+    "drops",
+    "fall",
+    "falls",
+    "plunge",
+    "plunges",
+    "tariff",
+    "tariffs",
+    "sanction",
+    "hawkish",
+    "rate hike",
+    "recession",
+    "war",
+    "miss",
+    "misses",
+    "downgrade",
+    "outflow",
+    "outflows",
+    "fear",
+    "selloff",
+    "sell-off",
+    "crash",
+    "warning",
+    "slump",
+    "risk",
+    "inflation spike",
+    "利空",
+    "关税",
+    "加息",
+    "下跌",
+    "承压",
+    "暴跌",
+    "风险",
+    "回撤",
+)
+
+_NEWS_MACRO_KEYWORDS: tuple[str, ...] = (
+    "fed",
+    "fomc",
+    "cpi",
+    "pce",
+    "treasury",
+    "yield",
+    "yields",
+    "nasdaq",
+    "s&p",
+    "semiconductor",
+    "chip",
+    "nvidia",
+    "ai",
+    "etf",
+    "gold",
+    "oil",
+    "energy",
+    "china",
+    "tariff",
+    "rate",
+    "rates",
+    "inflation",
+    "vix",
+    "market",
+    "stocks",
+    "bond",
+    "bonds",
+    "dollar",
+    "美联储",
+    "利率",
+    "纳指",
+    "标普",
+    "黄金",
+    "国债",
+    "半导体",
+    "跨境",
+    "关税",
+    "通胀",
+)
+
+
+def _classify_news_headline(title: str, symbols: list[str]) -> tuple[str, str, str]:
+    """Deterministically classify a news headline into (sentiment, relevance, impact_note)."""
+    title_l = title.lower()
+
+    if any(kw in title_l for kw in _NEWS_NOISE_KEYWORDS):
+        return (
+            "中性",
+            "噪音",
+            "疑似市场传闻、标题党或诱导性噪音信息，已被规则引擎隔离过滤，不干扰策略参数。",
+        )
+
+    pos_hits = sum(1 for kw in _NEWS_POS_KEYWORDS if kw in title_l)
+    neg_hits = sum(1 for kw in _NEWS_NEG_KEYWORDS if kw in title_l)
+    if pos_hits > neg_hits:
+        sentiment = "正面"
+    elif neg_hits > pos_hits:
+        sentiment = "负面"
+    else:
+        sentiment = "中性"
+
+    sym_tokens: list[str] = []
+    for s in symbols:
+        clean = s.strip().lower()
+        if not clean:
+            continue
+        sym_tokens.append(clean)
+        if "." in clean:
+            sym_tokens.append(clean.split(".", 1)[0])
+        if clean.startswith("^"):
+            sym_tokens.append(clean[1:])
+
+    sym_hit = any(tok and tok in title_l for tok in sym_tokens)
+    macro_hits = sum(1 for kw in _NEWS_MACRO_KEYWORDS if kw in title_l)
+
+    if sym_hit or macro_hits >= 2:
+        relevance = "高"
+    elif macro_hits == 1:
+        relevance = "中"
+    else:
+        return (
+            sentiment,
+            "噪音",
+            "未命中观察池标的及核心宏观关键词，属于低相关性外围噪音，已过滤不触发交易。",
+        )
+
+    note_map = {
+        ("正面", "高"): "与观察池核心标的或宏观利率高度相关且情绪偏正面，可作为顺势方向校验。",
+        ("负面", "高"): "与核心标的或宏观风险高度相关且情绪偏负面，触发潜伏预警并维持风控收紧。",
+        ("中性", "高"): "直接涉及核心标的或关键宏观事件窗口，多空信息尚中性，纳入事件背景观察。",
+        ("正面", "中"): "外围板块情绪偏暖，提供温和顺风参考，但不单独放大参考仓位。",
+        ("负面", "中"): "外围存在一定利空扰动，提示防范波动放大，但不直接逆转趋势信号。",
+        ("中性", "中"): "一般性市场资讯，与核心资产直接关联有限，暂作中性参考。",
+    }
+    return sentiment, relevance, note_map[(sentiment, relevance)]
+
+
+def fetch_market_news_pulse(
+    symbols: list[str],
+    source: str = "auto",
+    timeout: int = 4,
+) -> list[dict[str, Any]]:
+    """Fetch macro/market news headlines (stdlib urllib + xml.etree) with deterministic demo mode."""
+    mode = (source or "auto").strip().lower()
+    clean_syms = [str(s).strip().upper() for s in symbols if str(s).strip()]
+
+    if mode in ("demo", "cache"):
+        is_cn = any(s.endswith((".SS", ".SZ")) for s in clean_syms)
+        is_sector = any(s in {"SMH", "XLE"} for s in clean_syms)
+        if is_cn:
+            lead_title = "纳指ETF(513100.SS)跨境资金申赎稳健，汇率波动温和可控"
+            macro_title = "美联储利率预期趋稳，美债收益率回落支撑成长与黄金ETF表现"
+        elif is_sector:
+            lead_title = "AI算力需求推动半导体ETF(SMH)景气度上行，能源板块维持温和波动"
+            macro_title = "全球贸易关税与通胀预期仍有反复，美债TLT受避险资金阶段性关注"
+        else:
+            lead_title = "QQQ与SPY维持科技盈利预期支撑，美债TLT及黄金GLD波动保持温和"
+            macro_title = "美联储议息窗口临近，市场关注核心通胀与美元流动性节奏"
+
+        return [
+            {
+                "title": lead_title,
+                "source": "demo-macro-wire",
+                "published_at": "2026-12-09T08:00:00Z",
+                "sentiment": "正面",
+                "relevance": "高",
+                "impact_note": "与当前观察池核心标的直接相关且基本面偏暖，用于校验趋势动量信号一致性。",
+            },
+            {
+                "title": macro_title,
+                "source": "demo-macro-wire",
+                "published_at": "2026-12-09T07:30:00Z",
+                "sentiment": "负面" if is_sector else "中性",
+                "relevance": "高",
+                "impact_note": (
+                    "宏观政策与利率不确定性仍需防范，提示保持硬止损与仓位上限约束。"
+                    if is_sector
+                    else "关键宏观利率窗口期，提示控仓防隔夜波动。"
+                ),
+            },
+            {
+                "title": "黄金与长端国债ETF近期交投平稳，避险资金维持理性配置节奏",
+                "source": "demo-market-brief",
+                "published_at": "2026-12-09T06:45:00Z",
+                "sentiment": "中性",
+                "relevance": "中",
+                "impact_note": "跨资产避险资产情绪平稳，未见恐慌挤兑，辅助确认市场微观结构。",
+            },
+            {
+                "title": "【小道消息/震惊】某匿名论坛传闻明日大盘暴富百倍行情必看",
+                "source": "demo-social-rumor",
+                "published_at": "2026-12-09T06:10:00Z",
+                "sentiment": "中性",
+                "relevance": "噪音",
+                "impact_note": "疑似社交平台传闻与标题党情绪煽动，已被降噪过滤，严禁介入决策。",
+            },
+            {
+                "title": "Celebrity sponsored meme coin airdrop gossip hits weekend social feeds",
+                "source": "demo-offtopic-feed",
+                "published_at": "2026-12-09T05:20:00Z",
+                "sentiment": "中性",
+                "relevance": "噪音",
+                "impact_note": "与观察池股票/ETF/国债黄金无关的外围娱乐及币圈噪音，已自动隔离。",
+            },
+        ]
+
+    # "auto" / "live" / "yahoo" -> lightweight Yahoo Finance RSS fetch with graceful [] fallback
+    rss_syms = [s for s in clean_syms if not s.startswith("^")][:6]
+    sym_param = ",".join(rss_syms) if rss_syms else "QQQ,SPY"
+    url = (
+        "https://feeds.finance.yahoo.com/rss/2.0/headline"
+        f"?s={urllib.parse.quote(sym_param, safe=',')}&region=US&lang=en-US"
+    )
+    req = urllib.request.Request(
+        url,
+        headers={
+            "User-Agent": _USER_AGENT,
+            "Accept": "application/rss+xml, application/xml, text/xml;q=0.9, */*;q=0.8",
+        },
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=max(1, int(timeout))) as resp:
+            raw_xml = resp.read().decode("utf-8", errors="replace")
+        root = ET.fromstring(raw_xml)
+    except (
+        urllib.error.URLError,
+        urllib.error.HTTPError,
+        TimeoutError,
+        ET.ParseError,
+        OSError,
+        ValueError,
+    ):
+        return []
+
+    items_out: list[dict[str, Any]] = []
+    for item in root.findall(".//item")[:15]:
+        title = (item.findtext("title") or "").strip()
+        if not title:
+            continue
+        pub_date = (item.findtext("pubDate") or "").strip() or datetime.now(timezone.utc).strftime(
+            "%Y-%m-%dT%H:%M:%SZ"
+        )
+        src_el = item.findtext("source")
+        src_name = src_el.strip() if (src_el and src_el.strip()) else "Yahoo Finance RSS"
+        sentiment, relevance, impact_note = _classify_news_headline(title, clean_syms)
+        items_out.append(
+            {
+                "title": title,
+                "source": src_name,
+                "published_at": pub_date,
+                "sentiment": sentiment,
+                "relevance": relevance,
+                "impact_note": impact_note,
+            }
+        )
+    return items_out
